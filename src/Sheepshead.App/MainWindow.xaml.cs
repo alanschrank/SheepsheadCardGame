@@ -287,7 +287,14 @@ public partial class MainWindow : Window
         var r = h.Result!;
         if (h.IsLeaster) return $"Leaster won by {string.Join(" and ", r.Winners.Select(PlayerName))}.";
         var side = PlayerName(h.Picker!.Value) + (h.PartnerSeat is { } p ? $" and {PlayerName(p)}" : ", alone,");
-        return $"{side} took {r.PickerPoints} of 120 points and {(r.Winners.Contains(h.Picker.Value) ? "won" : "lost")}{(h.Multiplier > 1 ? $", times {h.Multiplier}" : "")}.";
+        return $"{side} took {r.PickerPoints} of 120 points and {(r.Winners.Contains(h.Picker.Value) ? "won" : "lost")}{(h.Multiplier > 1 ? $", times {h.Multiplier}" : "")}.{Achievement(h)}";
+    }
+
+    private static string Achievement(Hand h)
+    {
+        var record = HandRecord.From(h, default);
+        var by = record.PickerWon ? "the picker's side" : "the opponents";
+        return record.Feat switch { Feat.NoTricker => $" No tricker by {by}!", Feat.NoSchneider => $" No schneider by {by}.", _ => "" };
     }
 
     private void Say(string text, bool strong = false)

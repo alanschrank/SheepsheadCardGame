@@ -42,6 +42,52 @@ public sealed class HistoryTests : IDisposable
     }
 
     [Fact]
+    public void Cracks_blitzes_and_achievements_are_kept()
+    {
+        var history = new GameHistory(FilePath);
+        var hands = new List<Hand>();
+        var rng = new Random(8);
+        for (var n = 0; n < 3000; n++)
+        {
+            // Random play, so that no tricker happens to both sides.
+            var h = Hand.Deal(new RuleSet { DoubleOnTheBump = n % 2 == 0, Crack = CrackRule.AnyOpponent, Blitz = (BlitzPairs)15 }, n % 5, rng, 1 << n % 3);
+            if (rng.Next(2) == 0) h.Pass();
+            h.Pick(h.AvailableBlitzes());
+            h.Bury(h.Hands[h.Turn][0], h.Hands[h.Turn][1]);
+            var calls = h.CallOptions();
+            h.Call(calls[rng.Next(calls.Count)]);
+            while (h.Phase == Phase.Cracking) h.Respond(h.CanCrack && rng.Next(3) == 0, h.AvailableBlitzes());
+            while (h.Phase != Phase.Done) h.PlayCard(n % 3 == 0 ? h.LegalPlays()[0] : Heuristics.ChoosePlay(h));
+            hands.Add(h);
+        }
+        foreach (var h in hands.Take(300)) history.Add(HandRecord.From(h, When));
+        foreach (var (h, r) in hands.Zip(new GameHistory(FilePath).Records))
+        {
+            Assert.Equal(h.Cracks, r.Cracks!);
+            Assert.Equal(h.Blitzes, r.Blitzes!);
+        }
+        var seen = new HashSet<(Feat, bool)>();
+        foreach (var h in hands)
+        {
+            var (r, result) = (HandRecord.From(h, When), h.Result!);
+            var expected = result.PickerTricks is 0 or 6 ? Feat.NoTricker : result.PickerPoints is <= 30 or > 90 ? Feat.NoSchneider : Feat.None;
+            Assert.Equal(expected, r.Feat);
+            seen.Add((r.Feat, r.PickerWon));
+        }
+        Assert.Equal(6, seen.Count); // each outcome, for each side
+    }
+
+    [Fact]
+    public void Results_saved_by_the_first_version_still_load()
+    {
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(FilePath, "{\"Played\":\"2026-12-28T13:58:00-05:00\",\"Game\":\"CalledAce\",\"Picker\":3,\"Partner\":null,\"PickerPoints\":120,\"Multiplier\":1,\"Scores\":[-3,-3,-3,12,-3]}\n");
+        var r = Assert.Single(new GameHistory(FilePath).Records);
+        Assert.Equal((Feat.NoTricker, true), (r.Feat, r.PickerWon));
+        Assert.Null(r.Cracks);
+    }
+
+    [Fact]
     public void A_damaged_line_costs_only_itself()
     {
         var history = new GameHistory(FilePath);

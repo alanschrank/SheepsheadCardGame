@@ -3,6 +3,9 @@ using System.Text.Json.Serialization;
 
 namespace Sheepshead.Core;
 
+/// <summary>How badly the losing side did: too few points for schneider, or not a single trick.</summary>
+public enum Feat { None, NoSchneider, NoTricker }
+
 /// <summary>The outcome of one hand. Seats are 0 to 4; <see cref="Picker"/> is null in a leaster, <see cref="Partner"/> when the picker was alone.</summary>
 public sealed record HandRecord
 {
@@ -14,9 +17,29 @@ public sealed record HandRecord
     public int Multiplier { get; init; } = 1;
     public int[] Scores { get; init; } = [];
 
+    /// <summary>Seats that cracked, recracked and re-recracked. Null in results saved before this was recorded.</summary>
+    public int[]? Cracks { get; init; }
+
+    /// <summary>Pairs blitzed by each seat. Null in results saved before this was recorded.</summary>
+    public BlitzPairs[]? Blitzes { get; init; }
+
     [JsonIgnore] public bool PickerWon => Picker is { } p && Scores[p] > 0;
 
-    [JsonIgnore] public bool IsValid => Scores is { Length: Hand.Players } && Picker is null or >= 0 and < Hand.Players && Partner is null or >= 0 and < Hand.Players;
+    /// <summary>What the winning side achieved, worked out from the scores, so that it is known for older results too.</summary>
+    [JsonIgnore]
+    public Feat Feat
+    {
+        get
+        {
+            if (Picker is not { } picker) return Feat.None;
+            var opponent = Enumerable.Range(0, Hand.Players).First(s => s != picker && s != Partner);
+            // An opponent's score is 1, 2 or 3 per stake, or 2, 4 or 6 when losses count double; only no tricker divides by 3.
+            if (Scores[opponent] / Multiplier % 3 == 0) return Feat.NoTricker;
+            return PickerPoints is > 90 or <= 30 ? Feat.NoSchneider : Feat.None;
+        }
+    }
+
+    [JsonIgnore] public bool IsValid => Multiplier > 0 && Cracks?.All(s => s is >= 0 and < Hand.Players) != false && Blitzes is null or { Length: Hand.Players } && Scores is { Length: Hand.Players } && Picker is null or >= 0 and < Hand.Players && Partner is null or >= 0 and < Hand.Players;
 
     public static HandRecord From(Hand h, DateTime played)
     {
@@ -25,6 +48,7 @@ public sealed record HandRecord
         {
             Played = played, Game = h.Rules.Partner, Picker = h.Picker, Partner = h.PartnerSeat,
             PickerPoints = r.PickerPoints, Multiplier = h.Multiplier, Scores = r.Scores,
+            Cracks = [.. h.Cracks], Blitzes = [.. h.Blitzes],
         };
     }
 }

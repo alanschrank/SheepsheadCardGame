@@ -74,7 +74,7 @@ public sealed class RulesWindow : InfoWindow
         Heading("Play");
         Paragraph("The player left of the dealer leads. Follow the suit led if you can; all trump count as one suit. Otherwise play anything. The highest trump wins, or the highest card of the suit led if nobody played trump. The winner leads next.");
         Heading("Score");
-        Paragraph("The picker's side needs 61 points. A win is worth 1, with 91 or more 2, and with every trick 3. A loss costs 1, with 30 or fewer 2, and without a trick 3. With double on the bump, which is normally on, the picker's side pays double for a loss.");
+        Paragraph("The picker's side needs 61 points. A win is worth 1, with 91 or more 2, and with every trick 3. A loss costs 1, with 30 or fewer 2, and without a trick 3. Holding the other side to 2 is called no schneider, and to 3 no tricker. With double on the bump, which is normally on, the picker's side pays double for a loss.");
         Paragraph("Each opponent wins or loses that amount, the partner the same, and the picker twice as much, or four times as much when alone. Going alone, one against four, is offered after burying.");
         Heading("Cracking and blitzing (optional)");
         Paragraph("After the call, an opponent may crack to double the hand. The picker or the partner may then recrack, and any opponent may re-recrack. Each doubles the hand again. In the settings you choose whether a player who passed may make the first crack. A partner who recracks gives themselves away.");
