@@ -8,8 +8,10 @@
         <Border x:Name="TopBar" DockPanel.Dock="Top" Background="{StaticResource FeltDark}" Padding="14,8">
             <DockPanel>
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                    <Button x:Name="EndReplayButton" Content="_Back to the game" Visibility="Collapsed" Style="{StaticResource BarButton}" Background="{StaticResource Brass}" Foreground="{StaticResource Ink}" Click="EndReplay_Click"/>
                     <Button x:Name="HintButton" Content="_Hint" Style="{StaticResource BarButton}" Click="Hint_Click"/>
                     <Button x:Name="LastHandButton" Content="_Last hand" Style="{StaticResource BarButton}" Click="LastHand_Click" IsEnabled="False"/>
+                    <Button x:Name="RecentButton" Content="Re_play" ToolTip="Show recent hands and play one again" Style="{StaticResource BarButton}" Click="Recent_Click"/>
                     <Button Content="Hi_story" Style="{StaticResource BarButton}" Click="History_Click"/>
                     <Button Content="_Rules" Style="{StaticResource BarButton}" Click="Rules_Click"/>
                     <Button Content="S_ettings" Style="{StaticResource BarButton}" Click="Settings_Click"/>

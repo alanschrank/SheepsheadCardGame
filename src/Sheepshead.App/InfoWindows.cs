@@ -81,6 +81,8 @@ public sealed class RulesWindow : InfoWindow
         Paragraph("Blitzing shows a pair of black or red queens or jacks, and each pair doubles the hand. The picker blitzes when picking, before seeing the blind. Others blitz on their turn to crack, with or without cracking; the picker's side gets that turn only after a crack.");
         Heading("When everyone passes");
         Paragraph("In a leaster everyone plays alone and the fewest points win, but only for a player who took a trick. The last trick also takes the blind. The winner collects 1 from each other player.");
+        Heading("Playing a hand again");
+        Paragraph("Replay shows your last hands as they were dealt. Play one again to try something else: it never changes the scores or the history, and the hand you were in the middle of waits for you.");
         Heading("Keys");
         Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Alt+H gives a hint. Make the window larger to enlarge everything; Settings has other card designs.");
     }

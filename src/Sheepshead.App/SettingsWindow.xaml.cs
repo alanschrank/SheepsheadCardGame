@@ -12,12 +12,16 @@ public partial class SettingsWindow : Window
     public AppSettings Settings { get; private set; }
 
     private readonly GameHistory history;
+    private readonly RecentDeals recent;
 
-    public SettingsWindow(AppSettings current, GameHistory history)
+    public SettingsWindow(AppSettings current, GameHistory history, RecentDeals recent)
     {
         InitializeComponent();
         this.history = history;
-        ClearButton.IsEnabled = history.Records.Count > 0;
+        this.recent = recent;
+        ClearButton.IsEnabled = history.Records.Count + recent.Deals.Count > 0;
+        FlashBox.Text = $"{current.FlashAfter}";
+        KeepBox.Text = $"{current.KeepDeals}";
         Settings = current;
         // The lists are in the order of the enums.
         PartnerBox.SelectedIndex = (int)current.Rules.Partner;
@@ -59,11 +63,12 @@ public partial class SettingsWindow : Window
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
-        if (MessageBox.Show(this, $"Delete the results of all {history.Records.Count} hands? This cannot be undone.", "Clear history",
+        if (MessageBox.Show(this, $"Delete the results of all {history.Records.Count} hands, and the {recent.Deals.Count} recent hands kept for playing again? This cannot be undone.", "Clear history",
             MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
         try
         {
             history.Clear();
+            recent.Clear();
             ClearButton.IsEnabled = false;
         }
         catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
@@ -72,8 +77,20 @@ public partial class SettingsWindow : Window
         }
     }
 
+    /// <summary>Reads a whole number, or explains what is allowed and returns false.</summary>
+    private bool TryNumber(TextBox box, int max, string what, out int value)
+    {
+        if (int.TryParse(box.Text, out value) && value >= 0 && value <= max) return true;
+        MessageBox.Show(this, $"{what} must be a whole number from 0 to {max}.", "Settings");
+        box.Focus();
+        box.SelectAll();
+        return false;
+    }
+
     private void Save_Click(object sender, RoutedEventArgs e)
     {
+        if (!TryNumber(FlashBox, AppSettings.MaxFlashAfter, "The seconds before your name flashes", out var flash)) return;
+        if (!TryNumber(KeepBox, AppSettings.MaxKeepDeals, "The number of hands to keep", out var keep)) return;
         Settings = Settings with
         {
             Rules = new RuleSet
@@ -87,6 +104,8 @@ public partial class SettingsWindow : Window
             Pace = Paces[PaceBox.SelectedIndex],
             Deck = (DeckStyle)DeckBox.SelectedIndex,
             Back = (DeckBack)BackBox.SelectedIndex,
+            FlashAfter = flash,
+            KeepDeals = keep,
             WaitAfterTrick = WaitBox.IsChecked == true,
             PlayForcedCards = ForcedBox.IsChecked == true,
             Names = [.. NameGrid.Children.OfType<TextBox>().Select((b, i) => string.IsNullOrWhiteSpace(b.Text) ? Settings.Names[i] : b.Text.Trim())],

@@ -4,6 +4,8 @@ using System.Windows.Controls;
 using Run = System.Windows.Documents.Run;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Threading;
 using Sheepshead.Core;
 using Table = Sheepshead.Core.Table;
 
@@ -16,8 +18,16 @@ public partial class MainWindow : Window
     private AppSettings settings = AppSettings.Load();
     private Table table = new(new Random());
     private GameHistory history = OpenHistory();
+    private RecentDeals recent;
     private Hand? hand;
     private CancellationTokenSource game = new();
+
+    // While an old hand is played again, the real one waits here.
+    private bool replaying;
+    private Hand? settled;    // the real hand after its last complete move
+    private bool recorded;    // whether its result has been counted
+    private Hand? parked;
+    private List<UIElement> parkedLog = [];
 
     // What the person may do right now. Completing the source hands the choice to the game loop.
     private TaskCompletionSource<object>? choice;
@@ -30,13 +40,15 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        recent = OpenRecent();
+        reminder.Tick += (_, _) => { reminder.Stop(); flashing = true; Flash(); };
         // On a small screen the usual smallest size may not fit.
         MinWidth = Math.Min(MinWidth, SystemParameters.WorkArea.Width);
         MinHeight = Math.Min(MinHeight, SystemParameters.WorkArea.Height);
         (Width, Height) = (MinWidth, MinHeight);
         SizeChanged += (_, _) => ScaleBars();
         CardView.Look = settings.Look;
-        Loaded += (_, _) => StartGame();
+        Loaded += (_, _) => NewGame();
         Closing += (_, _) => game.Cancel();
         PreviewKeyDown += OnKey;
     }
@@ -58,39 +70,116 @@ public partial class MainWindow : Window
         }
     }
 
+    private RecentDeals OpenRecent()
+    {
+        try { return new RecentDeals(AppSettings.DealsPath, settings.KeepDeals); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            return new RecentDeals(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"sheepshead-{Guid.NewGuid():N}.json"), settings.KeepDeals);
+        }
+    }
+
     private string PlayerName(int seat) => settings.Names[seat];
     private Brush Res(string key) => (Brush)FindResource(key);
 
     // ---- Game loop ----
 
-    private async void StartGame()
+    private void NewGame()
+    {
+        table = new Table(new Random());
+        LastHandButton.IsEnabled = false;
+        parked = null;
+        Run(null);
+    }
+
+    /// <summary>Plays hands until stopped. Starts with an old deal if given, and otherwise with the hand that was set aside for one.</summary>
+    private async void Run(SavedDeal? replay)
     {
         game.Cancel();
         game = new CancellationTokenSource();
         var token = game.Token;
-        table = new Table(new Random());
-        LastHandButton.IsEnabled = false;
         try
         {
-            while (true) await PlayHand(token);
+            SetReplaying(replay is not null);
+            while (replaying)
+            {
+                await PlayHand(replay!.Deal(), false, token);
+                var redeal = hand!.Result!.Redeal;
+                if (!redeal) Say(Summary(hand), true);
+                if ((bool)await Ask(redeal ? "Everyone passed." : "", [("Back to the game", true), ("Play it again", false)], [], token)) SetReplaying(false);
+            }
+            if (parked is { } waiting)
+            {
+                parked = null;
+                await PlayRealHand(waiting, true, token);
+            }
+            while (true)
+            {
+                recorded = false;
+                await PlayRealHand(table.Deal(settings.Rules), false, token);
+            }
         }
         catch (OperationCanceledException) { }
     }
 
-    private async Task PlayHand(CancellationToken token)
+    private void SetReplaying(bool on)
     {
-        hand = table.Deal(settings.Rules);
+        replaying = on;
+        EndReplayButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async Task PlayRealHand(Hand start, bool resume, CancellationToken token)
+    {
+        settled = start;
+        await PlayHand(start, resume, token);
         var doublers = table.Doublers;
+        table.Record(hand!);
+        recorded = true;
+        if (hand!.Result!.Redeal)
+        {
+            Say(table.Doublers > doublers ? "Everyone passed: the next hand counts double." : "Everyone passed: dealing again.", true);
+            await Ask("Everyone passed.", [("Deal again", true)], [], token);
+            return;
+        }
+        LastHandButton.IsEnabled = true;
+        Say(Summary(hand), true);
+        try
+        {
+            history.Add(HandRecord.From(hand, DateTime.Now));
+            recent.Add(SavedDeal.From(hand, DateTime.Now));
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Say($"The result could not be saved: {e.Message}", true); }
+        await Ask("", [("Next hand", true)], [], token);
+    }
+
+    /// <summary>Plays one hand to its end, without counting it.</summary>
+    private async Task PlayHand(Hand start, bool resume, CancellationToken token)
+    {
+        hand = start;
         ClearChoice();
         Log.Children.Clear();
-        Say($"{PlayerName(hand.Dealer)} dealt.");
-        if (hand.Multiplier > 1) Say($"This hand counts ×{hand.Multiplier}.", true);
+        if (resume)
+        {
+            foreach (var line in parkedLog) Log.Children.Add(line);
+            clearedTricks = hand.TrickWinners.Count;
+            LogScroll.ScrollToEnd();
+        }
+        else
+        {
+            Say($"{PlayerName(hand.Dealer)} dealt.");
+            if (hand.Multiplier > 1) Say($"This hand counts ×{hand.Multiplier}.", true);
+        }
         Draw();
 
         while (hand.Phase != Phase.Done)
         {
             var before = hand;
-            if (hand.Turn == Me) await ActMyself(token);
+            if (hand.Turn == Me)
+            {
+                StartReminder();
+                try { await ActMyself(token); }
+                finally { if (!token.IsCancellationRequested) StopReminder(); }
+            }
             else
             {
                 // No pause while others consider cracking: it would show who is asked, and so who the partner is.
@@ -102,22 +191,39 @@ public partial class MainWindow : Window
             }
             token.ThrowIfCancellationRequested();
             Report(before, hand);
+            if (!replaying) settled = hand;
             Draw();
             if (hand.TrickWinners.Count > before.TrickWinners.Count) await AfterTrick(token);
         }
+    }
 
-        table.Record(hand);
-        if (hand.Result!.Redeal)
-        {
-            Say(table.Doublers > doublers ? "Everyone passed: the next hand counts double." : "Everyone passed: dealing again.", true);
-            await Ask("Everyone passed.", [("Deal again", true)], [], token);
-            return;
-        }
-        LastHandButton.IsEnabled = true;
-        Say(Summary(hand), true);
-        try { history.Add(HandRecord.From(hand, DateTime.Now)); }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Say($"The result could not be saved: {e.Message}", true); }
-        await Ask("", [("Next hand", true)], [], token);
+    // ---- Reminder that it is your turn ----
+
+    private readonly DispatcherTimer reminder = new();
+    private bool flashing;
+    private TextBlock? myName;
+
+    private void StartReminder()
+    {
+        StopReminder();
+        if (settings.FlashAfter == 0) return;
+        reminder.Interval = TimeSpan.FromSeconds(settings.FlashAfter);
+        reminder.Start();
+    }
+
+    private void StopReminder()
+    {
+        reminder.Stop();
+        flashing = false;
+    }
+
+    private void Flash()
+    {
+        if (!flashing || myName is null) return;
+        myName.Background = Res("Brass");
+        myName.Foreground = Res("Ink");
+        if (!SystemParameters.ClientAreaAnimation) return; // Windows is set to show no animations: stay lit instead
+        myName.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.15, TimeSpan.FromMilliseconds(450)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
     }
 
     /// <summary>Lets a computer player act on a copy, off the UI thread, and returns the copy.</summary>
@@ -234,12 +340,18 @@ public partial class MainWindow : Window
         buttonGate = gate;
         choice = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
         Draw();
-        try { return await choice.Task.WaitAsync(token); }
+        try
+        {
+            var answer = await choice.Task.WaitAsync(token);
+            token.ThrowIfCancellationRequested();
+            return answer;
+        }
         finally { if (!token.IsCancellationRequested) ClearChoice(selected.Count > 0 || gate is not null); }
     }
 
     private void ClearChoice(bool keepSelection = false)
     {
+        if (choice is null) StopReminder(); // starting afresh, not between two questions of one turn
         choice = null;
         prompt = "";
         buttons = [];
@@ -314,8 +426,9 @@ public partial class MainWindow : Window
         if (hand is not { } h) return;
         if (h.TrickWinners.Count == 0) clearedTricks = 0;
         TableTop.Children.Clear();
-        var partner = settings.Rules == h.Rules ? "" : " (new rules from the next hand)";
-        StatusText.Text = $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}   ·   {(h.Rules.Partner == PartnerMethod.CalledAce ? "Called ace" : "Jack of diamonds")}{partner}" + (h.Multiplier > 1 ? $"   ·   ×{h.Multiplier}" : "") + Sides(h);
+        var partner = replaying || settings.Rules == h.Rules ? "" : " (new rules from the next hand)";
+        var title = replaying ? "Replay, does not count" : $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}";
+        StatusText.Text = $"{title}   ·   {(h.Rules.Partner == PartnerMethod.CalledAce ? "Called ace" : "Jack of diamonds")}{partner}" + (h.Multiplier > 1 ? $"   ·   ×{h.Multiplier}" : "") + Sides(h);
         HintButton.IsEnabled = choice is not null && h.Phase is Phase.Picking or Phase.Burying or Phase.Cracking or Phase.Playing;
 
         for (var s = 1; s < Hand.Players; s++) Place(SeatPanel(h, s), SeatSpots[s].X, SeatSpots[s].Y);
@@ -344,7 +457,7 @@ public partial class MainWindow : Window
             var c = cards[i];
             var can = clickable.Contains(c);
             var view = new CardView(c, can, choice is not null && clickable.Count > 0 && !can, hinted.Contains(c) || selected.Contains(c));
-            view.Click += (_, _) => choice?.TrySetResult(c);
+            if (can) view.Click += (_, _) => choice?.TrySetResult(c);
             Place(view, left + i * 92, selected.Contains(c) ? 526 : 540);
             if (c == h.Under) Place(new TextBlock { Text = "face down", FontSize = 11, Foreground = Res("Brass"), Width = 84, TextAlignment = TextAlignment.Center }, left + i * 92, 523);
         }
@@ -389,7 +502,14 @@ public partial class MainWindow : Window
 
         var score = table.Scores[seat];
         var head = new TextBlock { FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
-        head.Inlines.Add(new Run(PlayerName(seat)) { FontWeight = FontWeights.SemiBold });
+        if (seat == Me)
+        {
+            // A separate block, so that it can flash.
+            myName = new TextBlock { Text = PlayerName(seat), FontWeight = FontWeights.SemiBold, Padding = new Thickness(6, 0, 6, 0) };
+            head.Inlines.Add(new System.Windows.Documents.InlineUIContainer(myName) { BaselineAlignment = BaselineAlignment.Bottom });
+            Flash();
+        }
+        else head.Inlines.Add(new Run(PlayerName(seat)) { FontWeight = FontWeights.SemiBold });
         head.Inlines.Add(new Run($"   {score:+0;−0;0}") { Foreground = Res(score < 0 ? "Muted" : "Brass") });
         var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 19 };
         if (isPicker) line.Children.Add(Badge(h.DeclaredAlone ? "PICKER, ALONE" : h.PartnerCard is { } c ? $"PICKER, {c}" : "PICKER", "Brass"));
@@ -501,16 +621,34 @@ public partial class MainWindow : Window
     private void NewGame_Click(object sender, RoutedEventArgs e)
     {
         if (table.HandNumber > 1 && MessageBox.Show(this, "Start over? The scores go back to zero.", "New game", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
-        StartGame();
+        NewGame();
     }
+
+    private void Recent_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new RecentWindow(recent, settings.Names) { Owner = this };
+        if (dialog.ShowDialog() != true || dialog.Chosen is not { } deal) return;
+        if (!replaying)
+        {
+            parked = recorded ? null : settled;
+            parkedLog = [.. Log.Children.Cast<UIElement>()];
+        }
+        Run(deal);
+    }
+
+    private void EndReplay_Click(object sender, RoutedEventArgs e) => Run(null);
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow(settings, history) { Owner = this };
+        var dialog = new SettingsWindow(settings, history, recent) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         settings = dialog.Settings;
         CardView.Look = settings.Look;
-        try { settings.Save(); }
+        try
+        {
+            settings.Save();
+            recent.SetLimit(settings.KeepDeals);
+        }
         catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
         {
             MessageBox.Show(this, $"The settings apply now but could not be saved: {x.Message}", "Settings");

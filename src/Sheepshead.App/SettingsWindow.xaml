@@ -77,6 +77,15 @@
         <CheckBox x:Name="WaitBox" Content="Wait for me after each trick"/>
         <CheckBox x:Name="ForcedBox" Content="Play my card for me when only one is allowed"/>
 
+        <Grid Margin="0,4,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+            <Label Content="_Flash my name after this many seconds (0 = never)" Target="{Binding ElementName=FlashBox}"/>
+            <TextBox x:Name="FlashBox" Grid.Column="1" Margin="0,3" MaxLength="3" TextAlignment="Right" AutomationProperties.Name="Flash after"/>
+            <Label Grid.Row="1" Content="Recent _hands to keep for playing again" Target="{Binding ElementName=KeepBox}"/>
+            <TextBox x:Name="KeepBox" Grid.Row="1" Grid.Column="1" Margin="0,3" MaxLength="3" TextAlignment="Right" AutomationProperties.Name="Hands to keep"/>
+        </Grid>
+
         <TextBlock Style="{StaticResource Head}" Text="Cards" Margin="0,16,0,6"/>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>

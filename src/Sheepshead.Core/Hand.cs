@@ -40,6 +40,15 @@ public sealed class Hand
 
     /// <summary>What the hand counts: doublers, cracks and blitzes each double it.</summary>
     public int Multiplier => baseMultiplier << (Cracks.Count + Blitzes.Sum(b => BitOperations.PopCount((uint)b)));
+
+    /// <summary>Doublers in force when the hand was dealt, before cracks and blitzes.</summary>
+    public int BaseMultiplier => baseMultiplier;
+
+    /// <summary>The cards as dealt: six per seat. Never changes.</summary>
+    public IReadOnlyList<IReadOnlyList<Card>> Dealt { get; private init; } = [];
+
+    /// <summary>The two cards of the blind as dealt.</summary>
+    public IReadOnlyList<Card> DealtBlind { get; private init; } = [];
     public List<Card>[] Hands { get; private set; } = [];
     public List<Card> Blind { get; private set; } = [];
     public List<Card> Buried { get; private set; } = [];
@@ -108,6 +117,7 @@ public sealed class Hand
             throw new ArgumentException("Need five hands of six cards and a blind of two, all different.");
         return new Hand(rules, dealer, multiplier)
         {
+            Dealt = [.. hands.Select(h => h.ToArray())], DealtBlind = [.. blind],
             Hands = [.. hands.Select(h => h.ToList())],
             Blind = [.. blind],
             Turn = (dealer + 1) % Players,
@@ -116,6 +126,7 @@ public sealed class Hand
 
     public Hand Clone() => new(Rules, Dealer, baseMultiplier)
     {
+        Dealt = Dealt, DealtBlind = DealtBlind,
         Hands = [.. Hands.Select(h => new List<Card>(h))],
         Blind = [.. Blind], Buried = [.. Buried],
         Phase = Phase, Turn = Turn, PassCount = PassCount, Picker = Picker, IsLeaster = IsLeaster,
