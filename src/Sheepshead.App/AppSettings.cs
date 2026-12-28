@@ -1,0 +1,40 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Sheepshead.Core;
+
+namespace Sheepshead.App;
+
+public sealed record AppSettings
+{
+    public RuleSet Rules { get; init; } = new();
+    public Skill Skill { get; init; } = Skill.Strong;
+
+    /// <summary>Your name first, then the others clockwise.</summary>
+    public string[] Names { get; init; } = ["You", "Gretchen", "Otto", "Hildy", "Walt"];
+
+    /// <summary>Pause between computer plays, in milliseconds.</summary>
+    public int Pace { get; init; } = 700;
+    public bool WaitAfterTrick { get; init; }
+    public bool PlayForcedCards { get; init; }
+
+    private static readonly string FilePath = Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead", "settings.json");
+    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+
+    public static AppSettings Load()
+    {
+        try
+        {
+            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
+            return s is { Rules: not null, Names: { Length: Hand.Players } names } && names.All(n => !string.IsNullOrWhiteSpace(n)) ? s with { Pace = Math.Clamp(s.Pace, 0, 5000) } : new();
+        }
+        catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
+    }
+
+    public void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, JsonSerializer.Serialize(this, Json));
+    }
+}

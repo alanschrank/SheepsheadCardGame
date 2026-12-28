@@ -1,0 +1,135 @@
+namespace Sheepshead.Core;
+
+public enum Skill { Casual, Strong }
+
+public sealed record BuryPlan(Card A, Card B, CallOption Call);
+
+public sealed record CrackPlan(bool Crack, BlitzPairs Blitz);
+
+/// <summary>A computer player. Casual uses rules of thumb; Strong also plays out random deals that fit what it has seen.</summary>
+public sealed class Ai(Skill skill, Random rng)
+{
+    public int Samples { get; init; } = 60;
+
+    public bool ShouldPick(Hand h)
+    {
+        var me = h.Turn;
+        if (h.MustPick) return true;
+        if (skill == Skill.Casual) return Heuristics.ShouldPick(h, me);
+        var strength = Heuristics.PickStrength(h.Hands[me]);
+        if (strength < 5) return false;
+        if (strength > 12) return true;
+        return PickValue(h) > 0;
+    }
+
+    /// <summary>What to show when picking: a doubled hand is worth it only when clearly ahead.</summary>
+    public BlitzPairs ChoosePickBlitz(Hand h)
+    {
+        var pairs = h.AvailableBlitzes();
+        if (pairs == BlitzPairs.None) return pairs;
+        return (skill == Skill.Casual ? Heuristics.ShouldDouble(h) : PickValue(h) > 1) ? pairs : BlitzPairs.None;
+    }
+
+    /// <summary>Whether to crack, recrack or re-recrack, and what to blitz along with it.</summary>
+    public CrackPlan ChooseCrack(Hand h)
+    {
+        bool good;
+        if (skill == Skill.Casual) good = Heuristics.ShouldDouble(h);
+        else
+        {
+            var me = h.Turn;
+            double total = 0;
+            for (var i = 0; i < Samples; i++) total += PlayOut(Sampler.Sample(h, me, rng), me, false);
+            // The other side may double back, and only does so with good cards, so ask for a margin. The picker plays for twice as much.
+            good = total / Samples > (me == h.Picker ? 2 : 1) * CrackMargin;
+        }
+        return new CrackPlan(good && h.CanCrack, good ? h.AvailableBlitzes() : BlitzPairs.None);
+    }
+
+    /// <summary>Average game points, per point at stake, that Strong wants before doubling.</summary>
+    public double CrackMargin { get; init; } = 0.25;
+
+    private double PickValue(Hand h)
+    {
+        var me = h.Turn;
+        double total = 0;
+        for (var i = 0; i < Samples; i++)
+        {
+            var s = Sampler.Sample(h, me, rng);
+            s.Pick();
+            var plan = Heuristics.RankBuries(s)[0];
+            s.Bury(plan.A, plan.B);
+            s.Call(plan.Call);
+            total += PlayOut(s, me);
+        }
+        return total / Samples;
+    }
+
+    public BuryPlan ChooseBury(Hand h)
+    {
+        var plans = Heuristics.RankBuries(h);
+        if (skill == Skill.Casual) return new BuryPlan(plans[0].A, plans[0].B, plans[0].Call);
+        var candidates = plans.Take(8).Select(p => new BuryPlan(p.A, p.B, p.Call)).ToList();
+        if (plans.FirstOrDefault(p => p.Call.Alone) is { Call: not null } alone && !candidates.Any(c => c.Call.Alone))
+            candidates.Add(new BuryPlan(alone.A, alone.B, alone.Call));
+        return Best(h, candidates, (s, p) => { s.Bury(p.A, p.B); s.Call(p.Call); });
+    }
+
+    public Card ChoosePlay(Hand h)
+    {
+        var legal = h.LegalPlays();
+        if (legal.Count == 1) return legal[0];
+        return skill == Skill.Casual ? Heuristics.ChoosePlay(h) : Best(h, legal, (s, c) => s.PlayCard(c));
+    }
+
+    /// <summary>Tries every option on the same sampled deals and returns the one that does best on average.</summary>
+    private T Best<T>(Hand h, List<T> options, Action<Hand, T> apply)
+    {
+        var me = h.Turn;
+        var totals = new double[options.Count];
+        for (var i = 0; i < Samples; i++)
+        {
+            var sample = Sampler.Sample(h, me, rng);
+            for (var o = 0; o < options.Count; o++)
+            {
+                var trial = sample.Clone();
+                apply(trial, options[o]);
+                totals[o] += PlayOut(trial, me);
+            }
+        }
+        return options[Array.IndexOf(totals, totals.Max())];
+    }
+
+    /// <summary>Finishes a sampled hand by rules of thumb; game points, nudged by card points to separate close options.</summary>
+    private static double PlayOut(Hand h, int me, bool nudge = true)
+    {
+        if (h.Phase == Phase.Cracking) h.EndCracking();
+        while (h.Phase == Phase.Playing) h.PlayCard(Heuristics.ChoosePlay(h));
+        var r = h.Result!;
+        double score = r.Scores[me] / (double)h.Multiplier;
+        if (h.IsLeaster || !nudge) return score;
+        var margin = (r.PickerPoints - 60) / 60.0;
+        return score + (me == h.Picker || me == h.PartnerSeat ? margin : -margin);
+    }
+
+    /// <summary>Makes whatever decision the hand is waiting for.</summary>
+    public void Act(Hand h)
+    {
+        switch (h.Phase)
+        {
+            case Phase.Picking when ShouldPick(h): h.Pick(ChoosePickBlitz(h)); break;
+            case Phase.Picking: h.Pass(); break;
+            case Phase.Burying:
+                var plan = ChooseBury(h);
+                h.Bury(plan.A, plan.B);
+                h.Call(plan.Call);
+                break;
+            case Phase.Cracking:
+                var answer = ChooseCrack(h);
+                h.Respond(answer.Crack, answer.Blitz);
+                break;
+            case Phase.Playing: h.PlayCard(ChoosePlay(h)); break;
+            default: throw new InvalidOperationException($"Nothing to decide while {h.Phase}.");
+        }
+    }
+}

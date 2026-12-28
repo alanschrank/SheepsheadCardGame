@@ -1,0 +1,7 @@
+bin/
+obj/
+.vs/
+*.user
+
+# A separate third-party program, not part of this project
+/Sheepshead THE Game/

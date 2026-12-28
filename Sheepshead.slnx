@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/Sheepshead.App/Sheepshead.App.csproj" />
+  <Project Path="src/Sheepshead.Core/Sheepshead.Core.csproj" />
+  <Project Path="tests/Sheepshead.Tests/Sheepshead.Tests.csproj" />
+</Solution>

@@ -1,0 +1,64 @@
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using Sheepshead.Core;
+
+namespace Sheepshead.App;
+
+public partial class SettingsWindow : Window
+{
+    private static readonly int[] Paces = [1200, 700, 250];
+
+    public AppSettings Settings { get; private set; }
+
+    public SettingsWindow(AppSettings current)
+    {
+        InitializeComponent();
+        Settings = current;
+        // The lists are in the order of the enums.
+        PartnerBox.SelectedIndex = (int)current.Rules.Partner;
+        NoPickBox.SelectedIndex = (int)current.Rules.NoPick;
+        CallUpBox.IsChecked = current.Rules.CallUp;
+        AloneBox.IsChecked = current.Rules.AllowAlone;
+        BumpBox.IsChecked = current.Rules.DoubleOnTheBump;
+        CrackBox.SelectedIndex = (int)current.Rules.Crack;
+        foreach (var pair in Blitz.Pairs)
+        {
+            var name = Blitz.Name(pair);
+            BlitzGrid.Children.Add(new CheckBox { Content = char.ToUpperInvariant(name[0]) + name[1..], Tag = pair, IsChecked = current.Rules.Blitz.HasFlag(pair) });
+        }
+        SkillBox.SelectedIndex = (int)current.Skill;
+        PaceBox.SelectedIndex = Array.IndexOf(Paces, Paces.MinBy(p => Math.Abs(p - current.Pace)));
+        WaitBox.IsChecked = current.WaitAfterTrick;
+        ForcedBox.IsChecked = current.PlayForcedCards;
+        for (var i = 0; i < Hand.Players; i++)
+        {
+            var box = new TextBox { Text = current.Names[i] };
+            AutomationProperties.SetName(box, $"Name {i + 1}");
+            NameGrid.Children.Add(box);
+        }
+    }
+
+    private void Partner_Changed(object sender, SelectionChangedEventArgs e) =>
+        CallUpBox.IsEnabled = PartnerBox.SelectedIndex == (int)PartnerMethod.JackOfDiamonds;
+
+    private void Save_Click(object sender, RoutedEventArgs e)
+    {
+        Settings = Settings with
+        {
+            Rules = new RuleSet
+            {
+                Partner = (PartnerMethod)PartnerBox.SelectedIndex, NoPick = (NoPickRule)NoPickBox.SelectedIndex,
+                CallUp = CallUpBox.IsChecked == true, AllowAlone = AloneBox.IsChecked == true, DoubleOnTheBump = BumpBox.IsChecked == true,
+                Crack = (CrackRule)CrackBox.SelectedIndex,
+                Blitz = BlitzGrid.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Aggregate(BlitzPairs.None, (all, b) => all | (BlitzPairs)b.Tag),
+            },
+            Skill = (Skill)SkillBox.SelectedIndex,
+            Pace = Paces[PaceBox.SelectedIndex],
+            WaitAfterTrick = WaitBox.IsChecked == true,
+            PlayForcedCards = ForcedBox.IsChecked == true,
+            Names = [.. NameGrid.Children.OfType<TextBox>().Select((b, i) => string.IsNullOrWhiteSpace(b.Text) ? Settings.Names[i] : b.Text.Trim())],
+        };
+        DialogResult = true;
+    }
+}

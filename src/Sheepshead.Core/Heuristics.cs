@@ -1,0 +1,183 @@
+using System.Numerics;
+
+namespace Sheepshead.Core;
+
+/// <summary>Fast rule-of-thumb play. Reads only what the given seat can see: its own cards and public facts.</summary>
+public static class Heuristics
+{
+    private static readonly uint TrumpMask = Card.Deck.Where(c => c.IsTrump).Aggregate(0u, (m, c) => m | c.Bit);
+    private static readonly uint[] GroupMask = [.. Enum.GetValues<Suit>().Select(s => Card.Deck.Where(c => c.Group == s).Aggregate(0u, (m, c) => m | c.Bit))];
+    private static readonly uint[] HigherMask = [.. Card.Deck.Select(c => Card.Deck.Where(d => d.Group == c.Group && d.Power > c.Power).Aggregate(0u, (m, d) => m | d.Bit))];
+
+    // ---- Picking, burying, calling ----
+
+    /// <summary>Rough value of six cards for picking.</summary>
+    public static double PickStrength(IReadOnlyCollection<Card> hand)
+    {
+        var sum = hand.Sum(c => c.Rank switch
+        {
+            Rank.Queen => c.Suit <= Suit.Spades ? 3.4 : 2.9,
+            Rank.Jack => 2.2,
+            _ when c.IsTrump => c.Points >= 10 ? 1.4 : 1.1,
+            Rank.Ace => 0.7,
+            _ => 0,
+        });
+        return sum + 0.5 * (3 - hand.Where(c => !c.IsTrump).Select(c => c.Suit).Distinct().Count());
+    }
+
+    public const double PickThreshold = 7.2;
+
+    public static bool ShouldPick(Hand h, int seat)
+    {
+        var position = (seat - h.Dealer - 1 + Hand.Players) % Hand.Players;
+        return h.MustPick || PickStrength(h.Hands[seat]) >= PickThreshold - 0.15 * position;
+    }
+
+    /// <summary>Whether six cards are strong enough to double, for the side and level of cracking the hand is at.</summary>
+    /// <remarks>The limits are where doubling started to pay in 90,000 simulated hands per partner rule.</remarks>
+    public static bool ShouldDouble(Hand h) =>
+        PickStrength(h.Hands[h.Turn]) >= (h.Phase == Phase.Picking ? 9.5 : h.Turn == h.Picker ? h.DeclaredAlone ? 16 : 12.8 : h.Cracks.Count switch { 0 => 10, 1 => 8.7, _ => 11 });
+
+    /// <summary>All buries with their calls, best first.</summary>
+    public static List<(Card A, Card B, CallOption Call, double Score)> RankBuries(Hand h)
+    {
+        var cards = h.Hands[h.Turn];
+        var plans = new List<(Card, Card, CallOption, double)>();
+        for (var i = 0; i < cards.Count; i++)
+            for (var j = i + 1; j < cards.Count; j++)
+            {
+                var trial = h.Clone();
+                trial.Bury(cards[i], cards[j]);
+                foreach (var call in trial.CallOptions())
+                    plans.Add((cards[i], cards[j], call, BuryScore(trial.Hands[h.Turn], cards[i], cards[j], call)));
+            }
+        return [.. plans.OrderByDescending(p => p.Item4)];
+    }
+
+    private static double BuryScore(List<Card> kept, Card a, Card b, CallOption call)
+    {
+        double score = a.Points + b.Points;
+        foreach (var c in kept)
+            score += c.Rank switch { Rank.Queen => 24, Rank.Jack => 19, _ when c.IsTrump => 14, Rank.Ace => 1, Rank.Ten => -7, Rank.King => -4, _ => -3 };
+        score += 5 * (3 - kept.Where(c => !c.IsTrump).Select(c => c.Suit).Distinct().Count());
+        // In simulated deals going alone beat having a partner from a strength of about 14.
+        if (call.Alone) score -= 15 * (14.2 - PickStrength(kept));
+        if (call.Under is { } under) score -= 8 + under.Points + (under.IsTrump ? under.Power / 6.0 : 0);
+        // A shorter called suit is better: fewer cards of it to lose later.
+        if (call.PartnerCard is { IsTrump: false } p) score -= 2 * kept.Count(c => c.Group == p.Suit);
+        return score;
+    }
+
+    // ---- Playing ----
+
+    public static Card ChoosePlay(Hand h)
+    {
+        var me = h.Turn;
+        var legal = h.LegalPlays();
+        if (legal.Count == 1) return legal[0];
+        var unseen = ~h.SeenMask;
+        foreach (var c in h.Hands[me]) unseen &= ~c.Bit;
+        if (me == h.Picker) foreach (var c in h.Buried) unseen &= ~c.Bit;
+
+        var best = legal[0];
+        var bestScore = double.NegativeInfinity;
+        foreach (var c in legal)
+        {
+            var score = h.CurrentTrick is { } trick ? h.IsLeaster ? DuckScore(h, trick, c) : FollowScore(h, me, trick, c, unseen)
+                : h.IsLeaster ? -c.Points - c.Power / 20.0 : LeadScore(h, me, c, unseen);
+            if (score > bestScore) { bestScore = score; best = c; }
+        }
+        return best;
+    }
+
+    /// <summary>How sure this seat is that another is on its side: 1 ally, 0 opponent.</summary>
+    private static double Ally(Hand h, int me, int other)
+    {
+        if (me == h.Picker && (h.KnownOpponents & 1 << other) != 0) return 0;
+        if (me == h.Picker) return h.PartnerRevealed && other == h.PartnerSeat ? 1 : h.PartnerCard is null || h.PartnerRevealed || HoldsPartnerCard(h, me) ? 0 : 0.25;
+        var iAmPartner = me == h.PartnerSeat;
+        if (other == h.Picker) return iAmPartner ? 1 : 0;
+        if (iAmPartner) return 0;
+        if (h.DeclaredAlone || (h.KnownOpponents & 1 << other) != 0) return 1;
+        return h.PartnerRevealed ? other == h.PartnerSeat ? 0 : 1 : 0.67;
+    }
+
+    private static bool HoldsPartnerCard(Hand h, int me) =>
+        h.PartnerCard is { } p && (h.Hands[me].Contains(p) || h.Buried.Contains(p));
+
+    private static double KeepValue(Hand h, Card c) =>
+        c == h.Under ? 0 : c.Rank switch { Rank.Queen => 7, Rank.Jack => 4.5, _ when c.IsTrump => 2.5, Rank.Ace => 2, _ => 0 };
+
+    /// <summary>Chance that a card now winning is not beaten by one player still to act.</summary>
+    private static double HoldChance(Hand h, Card card, bool faceDown, Suit led, int cardsInHand, uint unseen)
+    {
+        var total = Math.Max(1, BitOperations.PopCount(unseen));
+        double None(uint mask) => Math.Pow(1 - (double)BitOperations.PopCount(unseen & mask) / total, cardsInHand);
+        if (card.IsTrump && !faceDown)
+        {
+            var noHigher = None(HigherMask[card.Index]);
+            // On a fail lead, only a player without that suit may trump over.
+            return led == Suit.Diamonds ? noHigher : 1 - None(GroupMask[(int)led]) * (1 - noHigher);
+        }
+        var higher = faceDown ? GroupMask[(int)led] : HigherMask[card.Index];
+        var isVoid = None(GroupMask[(int)led]);
+        return Math.Clamp(None(higher) - 0.85 * isVoid * (1 - None(TrumpMask)), 0, 1);
+    }
+
+    private static double FollowScore(Hand h, int me, Trick trick, Card c, uint unseen)
+    {
+        var led = h.GroupOf(trick.Plays[0]);
+        var bestPlay = trick.Plays[h.BestPlay(trick)];
+        var under = c == h.Under;
+        var wins = Hand.Strength(c, under, led) > Hand.Strength(bestPlay.Card, bestPlay.FaceDown, led);
+        var (winCard, winDown, winAlly) = wins ? (c, under, 1.0) : (bestPlay.Card, bestPlay.FaceDown, Ally(h, me, bestPlay.Seat));
+
+        // Walk the players still to act: each may take the trick over, for or against us.
+        double hold = 1, lostToAlly = 0;
+        for (var i = trick.Plays.Count + 1; i < Hand.Players; i++)
+        {
+            var seat = (me + i - trick.Plays.Count) % Hand.Players;
+            var ally = Ally(h, me, seat);
+            var beats = 1 - HoldChance(h, winCard, winDown, led, h.Hands[seat].Count, unseen);
+            beats *= 1 - 0.7 * ally * winAlly; // allies rarely overtake each other
+            lostToAlly += hold * beats * ally;
+            hold *= 1 - beats;
+        }
+        var ourChance = hold * winAlly + lostToAlly;
+        double points = VisiblePoints(h, me, trick) + c.Points + 3 * (Hand.Players - 1 - trick.Plays.Count);
+        return points * (2 * ourChance - 1) - KeepValue(h, c);
+    }
+
+    /// <summary>Points on the table. Only the picker knows the face-down card; everyone else assumes a few points.</summary>
+    private static double VisiblePoints(Hand h, int me, Trick trick) =>
+        trick.Plays.Sum(p => p.FaceDown && me != h.Picker ? 3 : p.Card.Points);
+
+    private static double LeadScore(Hand h, int me, Card c, uint unseen)
+    {
+        double hold = 1;
+        for (var s = 0; s < Hand.Players; s++)
+            if (s != me) hold *= 1 - (1 - HoldChance(h, c, c == h.Under, h.GroupInHand(c), h.Hands[s].Count, unseen)) * (1 - 0.6 * Ally(h, me, s));
+        var score = (c.Points + 8) * (2 * hold - 1) - KeepValue(h, c) * 0.5;
+        var trumpOut = (unseen & TrumpMask) != 0;
+        if (me == h.Picker || me == h.PartnerSeat)
+        {
+            if (c.IsTrump && c != h.Under && trumpOut) score += me == h.Picker ? 9 : 14;
+        }
+        else
+        {
+            if (c.IsTrump) score -= 10;
+            else if (h.CalledSuit == c.Group && !h.CalledSuitLed) score += 14; // flush out the called ace
+        }
+        return score;
+    }
+
+    /// <summary>Leaster: stay under the winning card, shedding points and power; if winning anyway, win cheaply.</summary>
+    private static double DuckScore(Hand h, Trick trick, Card c)
+    {
+        var led = h.GroupOf(trick.Plays[0]);
+        var best = trick.Plays[h.BestPlay(trick)];
+        return Hand.Strength(c, false, led) > Hand.Strength(best.Card, false, led)
+            ? -10 - c.Points - trick.Plays.Sum(p => p.Card.Points)
+            : c.Points + c.Power / 20.0;
+    }
+}

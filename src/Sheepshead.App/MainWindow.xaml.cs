@@ -1,0 +1,470 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using Run = System.Windows.Documents.Run;
+using System.Windows.Input;
+using System.Windows.Media;
+using Sheepshead.Core;
+using Table = Sheepshead.Core.Table;
+
+namespace Sheepshead.App;
+
+/// <summary>Seat 0 is the person at the computer; the others sit clockwise from their left.</summary>
+public partial class MainWindow : Window
+{
+    private const int Me = 0;
+    private AppSettings settings = AppSettings.Load();
+    private Table table = new(new Random());
+    private Hand? hand;
+    private CancellationTokenSource game = new();
+
+    // What the person may do right now. Completing the source hands the choice to the game loop.
+    private TaskCompletionSource<object>? choice;
+    private string prompt = "";
+    private List<(string Text, object Value)> buttons = [];
+    private HashSet<Card> clickable = [];
+    private readonly HashSet<Card> selected = [];
+    private readonly HashSet<Card> hinted = [];
+
+    public MainWindow()
+    {
+        InitializeComponent();
+        Loaded += (_, _) => StartGame();
+        Closing += (_, _) => game.Cancel();
+        PreviewKeyDown += OnKey;
+    }
+
+    private string PlayerName(int seat) => settings.Names[seat];
+    private Brush Res(string key) => (Brush)FindResource(key);
+
+    // ---- Game loop ----
+
+    private async void StartGame()
+    {
+        game.Cancel();
+        game = new CancellationTokenSource();
+        var token = game.Token;
+        table = new Table(new Random());
+        LastHandButton.IsEnabled = false;
+        try
+        {
+            while (true) await PlayHand(token);
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task PlayHand(CancellationToken token)
+    {
+        hand = table.Deal(settings.Rules);
+        var doublers = table.Doublers;
+        ClearChoice();
+        Log.Children.Clear();
+        Say($"{PlayerName(hand.Dealer)} dealt.");
+        if (hand.Multiplier > 1) Say($"This hand counts ×{hand.Multiplier}.", true);
+        Draw();
+
+        while (hand.Phase != Phase.Done)
+        {
+            var before = hand;
+            if (hand.Turn == Me) await ActMyself(token);
+            else
+            {
+                // No pause while others consider cracking: it would show who is asked, and so who the partner is.
+                var pause = hand.Phase == Phase.Cracking ? Task.CompletedTask : Task.Delay(settings.Pace, token);
+                var next = await Decide(hand, settings.Skill);
+                await pause;
+                token.ThrowIfCancellationRequested(); // a new game may have replaced the hand
+                hand = next;
+            }
+            token.ThrowIfCancellationRequested();
+            Report(before, hand);
+            Draw();
+            if (hand.TrickWinners.Count > before.TrickWinners.Count) await AfterTrick(token);
+        }
+
+        table.Record(hand);
+        if (hand.Result!.Redeal)
+        {
+            Say(table.Doublers > doublers ? "Everyone passed: the next hand counts double." : "Everyone passed: dealing again.", true);
+            await Ask("Everyone passed.", [("Deal again", true)], [], token);
+            return;
+        }
+        LastHandButton.IsEnabled = true;
+        Say(Summary(hand), true);
+        await Ask("", [("Next hand", true)], [], token);
+    }
+
+    /// <summary>Lets a computer player act on a copy, off the UI thread, and returns the copy.</summary>
+    private static Task<Hand> Decide(Hand hand, Skill skill)
+    {
+        var copy = hand.Clone();
+        return Task.Run(() => { new Ai(skill, Random.Shared).Act(copy); return copy; });
+    }
+
+    private async Task AfterTrick(CancellationToken token)
+    {
+        if (settings.WaitAfterTrick && hand!.Phase != Phase.Done)
+            await Ask($"{PlayerName(hand.TrickWinners[^1])} took {hand.Tricks[^1].Plays.Where(p => !p.FaceDown).Sum(p => p.Card.Points)} points.", [("Continue", true)], [], token);
+        else await Task.Delay(settings.Pace + 700, token);
+        clearedTricks = hand!.TrickWinners.Count;
+        Draw();
+    }
+
+    private async Task ActMyself(CancellationToken token)
+    {
+        var next = hand!.Clone();
+        switch (next.Phase)
+        {
+            case Phase.Picking:
+                (string, object)[] options = next.MustPick ? [("Pick up the blind", true)] : [("Pick up the blind", true), ("Pass", false)];
+                var (pick, shown) = await AskWithBlitz(next.MustPick ? "Everyone passed, so the dealer must pick." : "Do you want to pick?", options, next.AvailableBlitzes(), token);
+                if (pick) next.Pick(shown);
+                else next.Pass();
+                break;
+            case Phase.Cracking:
+                var word = CrackWord(next.Cracks.Count);
+                // Declining comes first, so that pressing Enter never doubles by accident.
+                (string, object)[] answers = next.CanCrack ? [($"Don't {word}", false), ($"{Capital(word)} (×{next.Multiplier * 2})", true)] : [("Continue", false)];
+                var question = next.Cracks.Count == 0 ? $"{PlayerName(next.Picker!.Value)} picked. " : $"{PlayerName(next.Cracks[^1])} {CrackWord(next.Cracks.Count - 1)}ed. ";
+                var (crack, pairs) = await AskWithBlitz(question + (next.CanCrack ? $"Do you want to {word}?" : "Do you want to blitz?"), answers, next.AvailableBlitzes(), token);
+                next.Respond(crack, pairs);
+                break;
+            case Phase.Burying:
+                while (true)
+                {
+                    var answer = await Ask("Choose two cards to bury. Their points count for you.", [("Bury", "bury")], next.Hands[Me], token, () => selected.Count == 2);
+                    if (answer is Card c) { if (!selected.Remove(c) && selected.Count < 2) selected.Add(c); hinted.Clear(); continue; }
+                    if (selected.Count == 2) break;
+                }
+                var bury = selected.ToArray();
+                selected.Clear();
+                next.Bury(bury[0], bury[1]);
+                if (!await CallPartner(next, token)) return; // back to burying
+                break;
+            case Phase.Playing:
+                var legal = next.LegalPlays();
+                if (legal.Count == 1 && settings.PlayForcedCards) await Task.Delay(settings.Pace, token);
+                var card = legal.Count == 1 && settings.PlayForcedCards ? legal[0]
+                    : (Card)await Ask(next.CurrentTrick is null ? "Your lead." : "Your turn.", [], legal, token);
+                next.PlayCard(card);
+                break;
+        }
+        hand = next;
+    }
+
+    private static string CrackWord(int level) => level switch { 0 => "crack", 1 => "recrack", _ => "re-recrack" };
+    private static string Capital(string s) => char.ToUpperInvariant(s[0]) + s[1..];
+
+    /// <summary>Asks a yes or no question, with a button to switch each possible blitz on or off.</summary>
+    private async Task<(bool Yes, BlitzPairs Blitz)> AskWithBlitz(string text, (string, object)[] options, BlitzPairs possible, CancellationToken token)
+    {
+        var chosen = BlitzPairs.None;
+        while (true)
+        {
+            var toggles = Blitz.Pairs.Where(p => possible.HasFlag(p)).Select(p => ((chosen.HasFlag(p) ? "✓ Blitz " : "Blitz ") + Blitz.Name(p), (object)p));
+            var answer = await Ask(text, options.Concat(toggles), [], token);
+            if (answer is bool yes) return (yes, chosen);
+            chosen ^= (BlitzPairs)answer;
+        }
+    }
+
+    private async Task<bool> CallPartner(Hand next, CancellationToken token)
+    {
+        var before = hand;
+        hand = next; // show the hand as it is after burying
+        var options = next.CallOptions();
+        var calledAce = next.Rules.Partner == PartnerMethod.CalledAce;
+        while (true)
+        {
+            var choices = options.Where(o => !o.Alone).Select(o => o.PartnerCard!.Value).Distinct()
+                .Select(c => (calledAce ? $"Call {c}" : next.Hands[Me].Concat(next.Buried).Contains(c) ? "Say nothing (you hold the J♦)" : $"Partner: {c}", (object)c)).ToList();
+            if (options.Any(o => o.Alone)) choices.Add(("Go alone", "alone"));
+            choices.Add(("Change bury", "back"));
+            var needsUnder = options.Any(o => o.Under is not null);
+            var answer = await Ask(needsUnder ? "You have no card of a suit you can call. Call an ace, then choose a card to stand in for it." : "Who is your partner?", choices, [], token);
+            if (answer is "back") { hand = before; Draw(); return false; }
+            if (answer is "alone") { next.Call(options.First(o => o.Alone)); return true; }
+            var partner = (Card)answer;
+            Card? under = null;
+            if (needsUnder)
+            {
+                var pick = await Ask($"Choose the card to play face down when {partner.Suit.ToString().ToLowerInvariant()} are led. It cannot win.", [("Back", "back")], next.Hands[Me], token);
+                if (pick is not Card u) continue;
+                under = u;
+            }
+            next.Call(new CallOption(partner, under));
+            return true;
+        }
+    }
+
+    private bool ButtonsEnabled => buttonGate?.Invoke() ?? true;
+    private Func<bool>? buttonGate;
+
+    private async Task<object> Ask(string text, IEnumerable<(string, object)> options, IEnumerable<Card> cards, CancellationToken token, Func<bool>? gate = null)
+    {
+        prompt = text;
+        buttons = [.. options];
+        clickable = [.. cards];
+        buttonGate = gate;
+        choice = new TaskCompletionSource<object>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Draw();
+        try { return await choice.Task.WaitAsync(token); }
+        finally { if (!token.IsCancellationRequested) ClearChoice(selected.Count > 0 || gate is not null); }
+    }
+
+    private void ClearChoice(bool keepSelection = false)
+    {
+        choice = null;
+        prompt = "";
+        buttons = [];
+        clickable = [];
+        buttonGate = null;
+        if (keepSelection) return;
+        hinted.Clear();
+        selected.Clear();
+    }
+
+    // ---- Message list ----
+
+    private void Report(Hand old, Hand now)
+    {
+        var who = PlayerName(old.Turn);
+        if (old.Phase == Phase.Picking)
+        {
+            if (now.Picker is null) Say($"{who}: pass");
+            else Say($"{who}: pick" + (now.Blitzes[old.Turn] == 0 ? "" : $", blitz {Blitz.Name(now.Blitzes[old.Turn])}") + Counts(old, now), true);
+            if (now.IsLeaster) Say("Leaster: fewest points wins, but you must take a trick.", true);
+        }
+        if (old.Phase == Phase.Cracking)
+        {
+            var acts = new List<string>();
+            if (now.Cracks.Count > old.Cracks.Count) acts.Add(CrackWord(old.Cracks.Count));
+            if (now.Blitzes[old.Turn] != old.Blitzes[old.Turn]) acts.Add("blitz " + Blitz.Name(now.Blitzes[old.Turn] & ~old.Blitzes[old.Turn]));
+            if (acts.Count > 0) Say($"{who}: {string.Join(", ", acts)}{Counts(old, now)}", true);
+        }
+        if (now.Phase is Phase.Cracking or Phase.Playing && old.Phase == Phase.Burying)
+        {
+            if (now.DeclaredAlone) Say($"{who}: alone", true);
+            else if (now.CalledSuit is not null) Say($"{who}: call {now.PartnerCard}" + (now.Under is null ? "" : ", with a face-down card"), true);
+            else Say($"Partner: {now.PartnerCard}", true);
+            if (now.PartnerSeat == Me) Say("You are the partner. Keep it quiet.", true);
+        }
+        if (now.PartnerRevealed && !old.PartnerRevealed && now.PartnerSeat is { } p) Say($"Partner found: {PlayerName(p)}", true);
+        if (now.PartnerRevealed && !old.PartnerRevealed && now.PartnerSeat is null) Say($"{who} held the {now.PartnerCard}: no partner.", true);
+        if (now.TrickWinners.Count > old.TrickWinners.Count) Say($"Trick {now.TrickWinners.Count}: {PlayerName(now.TrickWinners[^1])}");
+    }
+
+    private static string Counts(Hand old, Hand now) => now.Multiplier > old.Multiplier ? $" (hand counts ×{now.Multiplier})" : "";
+
+    private string Summary(Hand h)
+    {
+        var r = h.Result!;
+        if (h.IsLeaster) return $"Leaster won by {string.Join(" and ", r.Winners.Select(PlayerName))}.";
+        var side = PlayerName(h.Picker!.Value) + (h.PartnerSeat is { } p ? $" and {PlayerName(p)}" : ", alone,");
+        return $"{side} took {r.PickerPoints} of 120 points and {(r.Winners.Contains(h.Picker.Value) ? "won" : "lost")}{(h.Multiplier > 1 ? $", times {h.Multiplier}" : "")}.";
+    }
+
+    private void Say(string text, bool strong = false)
+    {
+        Log.Children.Add(new TextBlock(new Run(text)) { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 5), FontSize = 13, Foreground = Res(strong ? "Cream" : "Muted") });
+        LogScroll.ScrollToEnd();
+    }
+
+    // ---- Drawing ----
+
+    private int clearedTricks;
+    private static readonly Point[] SeatSpots = [new(0, 0), new(0, 228), new(150, 6), new(630, 6), new(780, 228)];
+    private static readonly Point[] TrickSpots = [new(458, 296), new(306, 252), new(396, 126), new(520, 126), new(610, 252)];
+
+    private void Draw()
+    {
+        if (hand is not { } h) return;
+        if (h.TrickWinners.Count == 0) clearedTricks = 0;
+        TableTop.Children.Clear();
+        var partner = settings.Rules == h.Rules ? "" : " (new rules from the next hand)";
+        StatusText.Text = $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}   ·   {(h.Rules.Partner == PartnerMethod.CalledAce ? "Called ace" : "Jack of diamonds")}{partner}" + (h.Multiplier > 1 ? $"   ·   ×{h.Multiplier}" : "");
+        HintButton.IsEnabled = choice is not null && h.Phase is Phase.Picking or Phase.Burying or Phase.Cracking or Phase.Playing;
+
+        for (var s = 1; s < Hand.Players; s++) Place(SeatPanel(h, s), SeatSpots[s].X, SeatSpots[s].Y);
+        var showResult = h.Phase == Phase.Done && choice is not null;
+        if (showResult && !h.Result!.Redeal) DrawResult(h);
+        else if (h.Tricks.Count > clearedTricks) DrawTrick(h, h.Tricks[^1], h.TrickWinners.Count == h.Tricks.Count);
+        else if (h.Phase == Phase.Picking)
+            for (var i = 0; i < 2; i++) Place(new CardView(null), 412 + i * 92, 190);
+
+        // Prompt, buttons, own cards, own name: stacked above the bottom edge.
+        Place(new TextBlock { Text = prompt, FontSize = 17, Width = 1000, TextAlignment = TextAlignment.Center }, 0, 440);
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        for (var i = 0; i < buttons.Count; i++)
+        {
+            var value = buttons[i].Value;
+            var b = new Button { Content = buttons[i].Text, IsDefault = i == 0, IsEnabled = ButtonsEnabled, Style = (Style)FindResource(i == 0 ? "PrimaryButton" : "ActionButton") };
+            b.Click += (_, _) => choice?.TrySetResult(value);
+            row.Children.Add(b);
+        }
+        Place(new Grid { Width = 1000, Children = { row } }, 0, 472);
+
+        var cards = Card.Sort(h.Hands[Me]).ToList();
+        var left = 500 - (cards.Count * 92 - 8) / 2.0;
+        for (var i = 0; i < cards.Count; i++)
+        {
+            var c = cards[i];
+            var can = clickable.Contains(c);
+            var view = new CardView(c, can, choice is not null && clickable.Count > 0 && !can, hinted.Contains(c) || selected.Contains(c));
+            view.Click += (_, _) => choice?.TrySetResult(c);
+            Place(view, left + i * 92, selected.Contains(c) ? 526 : 540);
+            if (c == h.Under) Place(new TextBlock { Text = "face down", FontSize = 11, Foreground = Res("Brass"), Width = 84, TextAlignment = TextAlignment.Center }, left + i * 92, 523);
+        }
+        Place(new Grid { Width = 1000, Children = { SeatPanel(h, Me) } }, 0, 668);
+    }
+
+    private void Place(UIElement e, double x, double y)
+    {
+        Canvas.SetLeft(e, x);
+        Canvas.SetTop(e, y);
+        TableTop.Children.Add(e);
+    }
+
+    private FrameworkElement SeatPanel(Hand h, int seat)
+    {
+        var tags = new List<string>();
+        if (seat == h.Dealer) tags.Add("Dealer");
+        if (seat == h.Picker) tags.Add(h.DeclaredAlone ? "Picker, alone" : h.PartnerCard is { } c ? $"Picker, {c}" : "Picker");
+        if (seat == h.PartnerSeat && (h.PartnerRevealed || seat == Me || h.Phase == Phase.Done)) tags.Add("Partner");
+        for (var i = 0; i < h.Cracks.Count; i++) if (h.Cracks[i] == seat) tags.Add(CrackWord(i));
+        if (h.Blitzes[seat] != 0) tags.Add("blitz");
+        var tricks = h.TrickWinners.Count(w => w == seat);
+        if (tricks > 0) tags.Add(tricks == 1 ? "1 trick" : $"{tricks} tricks");
+
+        var score = table.Scores[seat];
+        var head = new TextBlock { FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
+        head.Inlines.Add(new Run(PlayerName(seat)) { FontWeight = FontWeights.SemiBold });
+        head.Inlines.Add(new Run($"   {score:+0;−0;0}") { Foreground = Res(score < 0 ? "Muted" : "Brass") });
+        var panel = new StackPanel { Children = { head, new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, Foreground = Res("Muted"), HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 18, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } } };
+        if (seat != Me)
+        {
+            var fan = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0), Height = 54 };
+            for (var i = 0; i < h.Hands[seat].Count; i++)
+                fan.Children.Add(new CardView(null, scale: 0.45) { Margin = new Thickness(i == 0 ? 0 : -20, 0, 0, 0) });
+            panel.Children.Add(fan);
+        }
+        // Whose turn it is to crack stays hidden, because the partner is skipped.
+        var active = h.Phase != Phase.Done && (h.Phase != Phase.Cracking || seat == Me && choice is not null) && h.Turn == seat && h.TrickWinners.Count <= clearedTricks;
+        return new Border
+        {
+            Child = panel, Width = 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
+            BorderThickness = new Thickness(2), BorderBrush = active ? Res("Brass") : Brushes.Transparent, Background = Res("FeltDark"),
+            HorizontalAlignment = HorizontalAlignment.Center,
+        };
+    }
+
+    private void DrawTrick(Hand h, Trick trick, bool complete)
+    {
+        var best = h.BestPlay(trick);
+        for (var i = 0; i < trick.Plays.Count; i++)
+        {
+            var p = trick.Plays[i];
+            Place(new CardView(p.FaceDown ? null : p.Card, marked: complete && i == best), TrickSpots[p.Seat].X, TrickSpots[p.Seat].Y);
+        }
+    }
+
+    private void DrawResult(Hand h)
+    {
+        var r = h.Result!;
+        var panel = new StackPanel { Width = 520 };
+        panel.Children.Add(new TextBlock { Text = Summary(h), FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
+        var grid = new Grid { Margin = new Thickness(0, 14, 0, 14) };
+        for (var s = 0; s < Hand.Players; s++)
+        {
+            grid.ColumnDefinitions.Add(new ColumnDefinition());
+            var cell = new StackPanel
+            {
+                Children =
+                {
+                    new TextBlock { Text = PlayerName(s), FontSize = 13, Foreground = Res("Muted"), TextAlignment = TextAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis },
+                    new TextBlock { Text = $"{r.Scores[s]:+0;−0;0}", FontSize = 22, Foreground = Res(r.Scores[s] > 0 ? "Brass" : "Cream"), TextAlignment = TextAlignment.Center },
+                },
+            };
+            Grid.SetColumn(cell, s);
+            grid.Children.Add(cell);
+        }
+        panel.Children.Add(grid);
+        var pile = h.IsLeaster ? h.Blind : h.Buried;
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        row.Children.Add(new TextBlock { Text = h.IsLeaster ? "Blind" : "Buried", FontSize = 13, Foreground = Res("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
+        foreach (var c in pile) row.Children.Add(new CardView(c, scale: 0.7) { Margin = new Thickness(0, 0, 6, 0) });
+        panel.Children.Add(row);
+        Place(panel, 240, 160);
+    }
+
+    // ---- Input ----
+
+    private void OnKey(object sender, KeyEventArgs e)
+    {
+        var n = e.Key is >= Key.D1 and <= Key.D8 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad8 ? e.Key - Key.NumPad1 : -1;
+        if (n < 0 || hand is null || Keyboard.Modifiers != ModifierKeys.None) return;
+        var cards = Card.Sort(hand.Hands[Me]).ToList();
+        if (n < cards.Count && clickable.Contains(cards[n])) choice?.TrySetResult(cards[n]);
+        e.Handled = true;
+    }
+
+    private async void Hint_Click(object sender, RoutedEventArgs e)
+    {
+        if (hand is not { } h || h.Turn != Me || choice is not { } asked) return;
+        HintButton.IsEnabled = false;
+        var copy = h.Clone();
+        var ai = new Ai(Skill.Strong, Random.Shared) { Samples = 150 };
+        object advice = await Task.Run<object>(() => copy.Phase switch
+        {
+            Phase.Picking => (ai.ShouldPick(copy), ai.ChoosePickBlitz(copy)),
+            Phase.Cracking => ai.ChooseCrack(copy),
+            Phase.Burying => ai.ChooseBury(copy),
+            _ => ai.ChoosePlay(copy),
+        });
+        if (choice != asked) return; // answered in the meantime
+        hinted.Clear();
+        switch (advice)
+        {
+            case (bool pick, BlitzPairs show): prompt = !pick ? "Hint: pass." : show == 0 ? "Hint: pick." : $"Hint: pick and blitz {Blitz.Name(show)}."; break;
+            case CrackPlan plan:
+                var parts = new List<string>();
+                if (plan.Crack) parts.Add(CrackWord(copy.Cracks.Count));
+                if (plan.Blitz != 0) parts.Add("blitz " + Blitz.Name(plan.Blitz));
+                prompt = parts.Count == 0 ? "Hint: don't double." : $"Hint: {string.Join(" and ", parts)}.";
+                break;
+            case Card c: hinted.Add(c); prompt = $"Hint: play the {c.Name}."; break;
+            case BuryPlan p:
+                hinted.Add(p.A);
+                hinted.Add(p.B);
+                prompt = $"Hint: bury {p.A} and {p.B}, then {(p.Call.Alone ? "go alone" : $"play with {p.Call.PartnerCard}" + (p.Call.Under is { } u ? $", {u} face down" : ""))}.";
+                break;
+        }
+        Draw();
+    }
+
+    private void NewGame_Click(object sender, RoutedEventArgs e)
+    {
+        if (table.HandNumber > 1 && MessageBox.Show(this, "Start over? The scores go back to zero.", "New game", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        StartGame();
+    }
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SettingsWindow(settings) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        settings = dialog.Settings;
+        try { settings.Save(); }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"The settings apply now but could not be saved: {x.Message}", "Settings");
+        }
+        Draw();
+    }
+
+    private void Rules_Click(object sender, RoutedEventArgs e) => new RulesWindow { Owner = this }.ShowDialog();
+
+    private void LastHand_Click(object sender, RoutedEventArgs e)
+    {
+        if (table.LastFinished is { } last) new LastHandWindow(last, settings.Names, Summary(last)) { Owner = this }.ShowDialog();
+    }
+}
