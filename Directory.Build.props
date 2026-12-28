@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <Product>Sheepshead</Product>
+    <Authors>Alan Schrank</Authors>
+    <Copyright>Copyright (c) 2026 Alan Schrank. MIT License.</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+</Project>

@@ -85,5 +85,7 @@ public sealed class RulesWindow : InfoWindow
         Paragraph("Replay shows your last hands as they were dealt. Play one again to try something else: it never changes the scores or the history, and the hand you were in the middle of waits for you.");
         Heading("Keys");
         Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Alt+H gives a hint. Make the window larger to enlarge everything; Settings has other card designs.");
+        Heading("About");
+        Paragraph("Sheepshead, copyright (c) 2026 Alan Schrank. Free software under the MIT License, without warranty. Made with .NET and WPF. For more on the game and its variants, see \u201cSheepshead (card game)\u201d on Wikipedia, and pagat.com.");
     }
 }

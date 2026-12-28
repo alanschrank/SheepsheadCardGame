@@ -1,18 +1,56 @@
 # Sheepshead
 
-Five-handed Sheepshead for Windows: you against four computer players. .NET 10, WPF.
+Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) for Windows: you against four computer players.
 
-Partner rule, chosen in Settings: **called ace** or **jack of diamonds**. Also there: what happens when everyone
-passes (leaster, doubler, redeal, dealer must pick), calling up, going alone, double on the bump, cracking, blitzing, strength, speed, names, card designs.
-Rule changes apply from the next hand. The Rules button in the game explains everything.
+- Partner by **called ace** or **jack of diamonds**
+- Optional rules: leaster, doubler, redeal or forced pick when everyone passes, calling up, going alone, double on the bump, cracking and blitzing
+- Two strengths of computer players, and hints
+- Results and statistics for every player, kept between sessions
+- Replay: play any of your recent hands again without counting it
+- Four card designs, in a window that scales
 
-    dotnet run --project src/Sheepshead.App      play
-    dotnet test -c Release                       check the rules and the computer players
+Not included: three- and four-handed play.
+
+## Play
+
+You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or later. In the folder with this file:
+
+    dotnet run --project src/Sheepshead.App -c Release
+
+The Rules button in the game explains everything. Rule changes in Settings apply from the next hand.
+
+## Develop
+
+    dotnet test -c Release
 
 - `src/Sheepshead.Core`: cards, rules, scoring and computer players, without any interface code
-- `src/Sheepshead.App`: the window
-- `tests/Sheepshead.Tests`
+- `src/Sheepshead.App`: the window (WPF)
+- `tests/Sheepshead.Tests`: checks of the rules and the computer players
 
-Settings (`settings.json`) and the results of every hand (`history.jsonl`) and the last deals (`deals.json`) are stored in `%APPDATA%\Sheepshead`.
-The History button shows the results, and Replay lets you play a recent deal again without counting it; Settings has a button to clear them. Set the environment variable `SHEEPSHEAD_DATA` to use another folder. Not included: three- and four-handed play.
-`Sheepshead THE Game` is a separate, older program; nothing here uses its files.
+The game keeps its settings (`settings.json`), results (`history.jsonl`) and recent deals (`deals.json`) in `%APPDATA%\Sheepshead`,
+and sends nothing anywhere. Set the environment variable `SHEEPSHEAD_DATA` to use another folder.
+
+## References
+
+Sheepshead has many house rules. These describe the game and its variants:
+
+- [Sheepshead (card game)](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) on Wikipedia
+- [Sheepshead](https://www.pagat.com/schafkopf/shep.html) on Pagat, the card game rules site
+
+No text or images from them are used. The cards are drawn by the program itself.
+
+## Credits
+
+The game uses only [.NET](https://github.com/dotnet/runtime) and [WPF](https://github.com/dotnet/wpf) (MIT License).
+
+These are used only to run the tests, are downloaded from NuGet when needed, and are not part of the game:
+
+| Library | License |
+|---|---|
+| [xUnit.net](https://github.com/xunit/xunit) and its [Visual Studio runner](https://github.com/xunit/visualstudio.xunit) | Apache 2.0 |
+| [Microsoft.NET.Test.Sdk](https://github.com/microsoft/vstest) | MIT |
+| [Coverlet](https://github.com/coverlet-coverage/coverlet) | MIT |
+
+## License
+
+[MIT](LICENSE). Copyright (c) 2026 Alan Schrank.
