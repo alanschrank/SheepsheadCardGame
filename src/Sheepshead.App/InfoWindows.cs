@@ -82,6 +82,6 @@ public sealed class RulesWindow : InfoWindow
         Heading("When everyone passes");
         Paragraph("In a leaster everyone plays alone and the fewest points win, but only for a player who took a trick. The last trick also takes the blind. The winner collects 1 from each other player.");
         Heading("Keys");
-        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Alt+H gives a hint.");
+        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Alt+H gives a hint. Make the window larger to enlarge everything; Settings has other card designs.");
     }
 }

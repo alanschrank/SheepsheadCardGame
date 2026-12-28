@@ -30,9 +30,22 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        // On a small screen the usual smallest size may not fit.
+        MinWidth = Math.Min(MinWidth, SystemParameters.WorkArea.Width);
+        MinHeight = Math.Min(MinHeight, SystemParameters.WorkArea.Height);
+        (Width, Height) = (MinWidth, MinHeight);
+        SizeChanged += (_, _) => ScaleBars();
+        CardView.Look = settings.Look;
         Loaded += (_, _) => StartGame();
         Closing += (_, _) => game.Cancel();
         PreviewKeyDown += OnKey;
+    }
+
+    /// <summary>The table scales by itself; this makes the bars around it keep pace.</summary>
+    private void ScaleBars()
+    {
+        var scale = Math.Clamp(Math.Min(ActualWidth / 1280, ActualHeight / 820), 0.6, 4);
+        TopBar.LayoutTransform = SideBar.LayoutTransform = new ScaleTransform(scale, scale);
     }
 
     private static GameHistory OpenHistory()
@@ -489,6 +502,7 @@ public partial class MainWindow : Window
         var dialog = new SettingsWindow(settings, history) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         settings = dialog.Settings;
+        CardView.Look = settings.Look;
         try { settings.Save(); }
         catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
         {

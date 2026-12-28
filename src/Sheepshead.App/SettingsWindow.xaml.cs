@@ -33,6 +33,8 @@ public partial class SettingsWindow : Window
         }
         SkillBox.SelectedIndex = (int)current.Skill;
         PaceBox.SelectedIndex = Array.IndexOf(Paces, Paces.MinBy(p => Math.Abs(p - current.Pace)));
+        DeckBox.SelectedIndex = (int)current.Deck;
+        BackBox.SelectedIndex = (int)current.Back;
         WaitBox.IsChecked = current.WaitAfterTrick;
         ForcedBox.IsChecked = current.PlayForcedCards;
         for (var i = 0; i < Hand.Players; i++)
@@ -45,6 +47,15 @@ public partial class SettingsWindow : Window
 
     private void Partner_Changed(object sender, SelectionChangedEventArgs e) =>
         CallUpBox.IsEnabled = PartnerBox.SelectedIndex == (int)PartnerMethod.JackOfDiamonds;
+
+    private void Deck_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (DeckBox.SelectedIndex < 0 || BackBox.SelectedIndex < 0) return; // still opening
+        var look = new DeckLook((DeckStyle)DeckBox.SelectedIndex, (DeckBack)BackBox.SelectedIndex);
+        Preview.Children.Clear();
+        Card?[] samples = [new(Suit.Clubs, Rank.Queen), new(Suit.Diamonds, Rank.Jack), new(Suit.Hearts, Rank.Ace), new(Suit.Spades, Rank.Ten), new(Suit.Diamonds, Rank.Seven), null];
+        foreach (var card in samples) Preview.Children.Add(new CardView(card, scale: 0.78, look: look) { Margin = new Thickness(0, 0, 8, 0) });
+    }
 
     private void Clear_Click(object sender, RoutedEventArgs e)
     {
@@ -74,6 +85,8 @@ public partial class SettingsWindow : Window
             },
             Skill = (Skill)SkillBox.SelectedIndex,
             Pace = Paces[PaceBox.SelectedIndex],
+            Deck = (DeckStyle)DeckBox.SelectedIndex,
+            Back = (DeckBack)BackBox.SelectedIndex,
             WaitAfterTrick = WaitBox.IsChecked == true,
             PlayForcedCards = ForcedBox.IsChecked == true,
             Names = [.. NameGrid.Children.OfType<TextBox>().Select((b, i) => string.IsNullOrWhiteSpace(b.Text) ? Settings.Names[i] : b.Text.Trim())],

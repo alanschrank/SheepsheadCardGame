@@ -15,10 +15,14 @@ public sealed record AppSettings
 
     /// <summary>Pause between computer plays, in milliseconds.</summary>
     public int Pace { get; init; } = 700;
+    public DeckStyle Deck { get; init; } = DeckStyle.Traditional;
+    public DeckBack Back { get; init; } = DeckBack.Red;
     public bool WaitAfterTrick { get; init; }
+    [JsonIgnore] public DeckLook Look => new(Deck, Back);
     public bool PlayForcedCards { get; init; } = true;
 
-    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead");
+    /// <summary>SHEEPSHEAD_DATA names another folder, so that trying things out leaves real results alone.</summary>
+    private static readonly string Folder = Environment.GetEnvironmentVariable("SHEEPSHEAD_DATA") is { Length: > 0 } other ? other : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead");
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
     public static readonly string HistoryPath = Path.Combine(Folder, "history.jsonl");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };

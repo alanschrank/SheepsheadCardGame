@@ -1,7 +1,7 @@
 <Window x:Class="Sheepshead.App.SettingsWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Settings" Width="520" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
+        Title="Settings" Width="980" SizeToContent="Height" ResizeMode="NoResize" ShowInTaskbar="False"
         WindowStartupLocation="CenterOwner" Background="{StaticResource Cream}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI" FontSize="14">
     <Window.Resources>
         <Style TargetType="Label"><Setter Property="Padding" Value="0"/><Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Foreground" Value="{StaticResource Ink}"/></Style>
@@ -10,7 +10,17 @@
         <Style TargetType="TextBox"><Setter Property="Margin" Value="0,0,6,0"/><Setter Property="Padding" Value="4"/><Setter Property="MaxLength" Value="14"/></Style>
         <Style x:Key="Head" TargetType="TextBlock"><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="16"/><Setter Property="Margin" Value="0,0,0,6"/></Style>
     </Window.Resources>
-    <StackPanel Margin="22,18">
+    <DockPanel Margin="22,18">
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,20,0,0" LastChildFill="False">
+            <Button x:Name="ClearButton" Content="Clear history…" Style="{StaticResource ActionButton}" Margin="0" Click="Clear_Click"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+            <Button Content="Cancel" IsCancel="True" Style="{StaticResource ActionButton}"/>
+            <Button Content="Save" IsDefault="True" Style="{StaticResource PrimaryButton}" Margin="5,0,0,0" Click="Save_Click"/>
+            </StackPanel>
+        </DockPanel>
+        <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="32"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel>
         <TextBlock Style="{StaticResource Head}" Text="Rules (from the next hand)"/>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -44,7 +54,11 @@
         <TextBlock Text="Blitzing (each pair doubles the hand)" Margin="0,8,0,2"/>
         <UniformGrid x:Name="BlitzGrid" Rows="1"/>
 
-        <TextBlock Style="{StaticResource Head}" Text="Play" Margin="0,16,0,6"/>
+        <TextBlock Style="{StaticResource Head}" Text="Names (you first, then clockwise)" Margin="0,16,0,6"/>
+        <UniformGrid x:Name="NameGrid" Rows="1"/>
+        </StackPanel>
+        <StackPanel Grid.Column="2">
+        <TextBlock Style="{StaticResource Head}" Text="Play"/>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
@@ -63,15 +77,26 @@
         <CheckBox x:Name="WaitBox" Content="Wait for me after each trick"/>
         <CheckBox x:Name="ForcedBox" Content="Play my card for me when only one is allowed"/>
 
-        <TextBlock Style="{StaticResource Head}" Text="Names (you first, then clockwise)" Margin="0,16,0,6"/>
-        <UniformGrid x:Name="NameGrid" Rows="1"/>
-
-        <DockPanel Margin="0,20,0,0" LastChildFill="False">
-            <Button x:Name="ClearButton" Content="Clear history…" Style="{StaticResource ActionButton}" Margin="0" Click="Clear_Click"/>
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
-            <Button Content="Cancel" IsCancel="True" Style="{StaticResource ActionButton}"/>
-            <Button Content="Save" IsDefault="True" Style="{StaticResource PrimaryButton}" Margin="5,0,0,0" Click="Save_Click"/>
-            </StackPanel>
-        </DockPanel>
-    </StackPanel>
+        <TextBlock Style="{StaticResource Head}" Text="Cards" Margin="0,16,0,6"/>
+        <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+            <Label Content="_Deck" Target="{Binding ElementName=DeckBox}"/>
+            <ComboBox x:Name="DeckBox" Grid.Column="1" SelectionChanged="Deck_Changed" AutomationProperties.Name="Deck">
+                <ComboBoxItem Content="Traditional"/>
+                <ComboBoxItem Content="Large print"/>
+                <ComboBoxItem Content="Four colors"/>
+                <ComboBoxItem Content="Night"/>
+            </ComboBox>
+            <Label Grid.Row="1" Content="_Back" Target="{Binding ElementName=BackBox}"/>
+            <ComboBox x:Name="BackBox" Grid.Row="1" Grid.Column="1" SelectionChanged="Deck_Changed" AutomationProperties.Name="Back">
+                <ComboBoxItem Content="Red"/>
+                <ComboBoxItem Content="Blue"/>
+                <ComboBoxItem Content="Black"/>
+            </ComboBox>
+        </Grid>
+        <StackPanel x:Name="Preview" Orientation="Horizontal" Margin="0,8,0,0" Height="96"/>
+        </StackPanel>
+        </Grid>
+    </DockPanel>
 </Window>

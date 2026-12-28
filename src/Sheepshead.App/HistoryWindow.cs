@@ -24,12 +24,17 @@ public sealed class HistoryWindow : Window
 
         var totals = Table("Totals");
         Column(totals, "Player", "[0]", false);
-        string[] heads = ["Points", "Wins", "Losses", "Picked", "Picked and won"];
+        string[] heads = ["Points", "Won", "Won %", "Lost", "Lost %", "Picked", "Won as picker", "Won %", "Lost as picker", "Lost %"];
         for (var i = 0; i < heads.Length; i++) Column(totals, heads[i], $"[{i + 1}]", true);
         totals.ItemsSource = Enumerable.Range(0, Hand.Players).Select(s =>
         {
             var t = history.Totals(s);
-            return new[] { names[s], Signed(t.Points), $"{t.Wins}", $"{t.Losses}", $"{t.Picked}", $"{t.PickedWon}" };
+            var decided = t.Wins + t.Losses;
+            return new[]
+            {
+                names[s], Signed(t.Points), $"{t.Wins}", Percent(t.Wins, decided), $"{t.Losses}", Percent(t.Losses, decided),
+                $"{t.Picked}", $"{t.PickedWon}", Percent(t.PickedWon, t.Picked), $"{t.PickedLost}", Percent(t.PickedLost, t.Picked),
+            };
         }).ToList();
 
         var hands = Table("Hands");
@@ -58,6 +63,8 @@ public sealed class HistoryWindow : Window
             $"×{r.Multiplier}", .. r.Scores.Select(Signed),
         ];
     }
+
+    private static string Percent(int part, int whole) => SeatTotals.Percent(part, whole) is { } p ? $"{p:0}%" : "–";
 
     private static string Signed(int n) => n.ToString("+0;−0;0");
 

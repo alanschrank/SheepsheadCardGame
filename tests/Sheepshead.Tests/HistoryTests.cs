@@ -36,6 +36,9 @@ public sealed class HistoryTests : IDisposable
         Assert.Equal(0, totals.Sum(t => t.Points));
         Assert.Equal(again.Records.Count(r => r.Picker is not null), totals.Sum(t => t.Picked));
         Assert.All(totals, t => Assert.Equal(40, t.Wins + t.Losses));
+        Assert.All(totals, t => Assert.Equal(again.Records.Count(r => r.Picker == totals.IndexOf(t) && r.Scores[totals.IndexOf(t)] < 0), t.PickedLost));
+        Assert.Equal(25, SeatTotals.Percent(1, 4));
+        Assert.Null(SeatTotals.Percent(0, 0));
     }
 
     [Fact]

@@ -29,7 +29,13 @@ public sealed record HandRecord
     }
 }
 
-public sealed record SeatTotals(int Points, int Wins, int Losses, int Picked, int PickedWon);
+public sealed record SeatTotals(int Points, int Wins, int Losses, int Picked, int PickedWon)
+{
+    public int PickedLost => Picked - PickedWon;
+
+    /// <summary>Share of a count in percent, or null when there is nothing to divide by.</summary>
+    public static double? Percent(int part, int whole) => whole == 0 ? null : 100.0 * part / whole;
+}
 
 /// <summary>Every finished hand, kept in a file with one line of JSON per hand.</summary>
 public sealed class GameHistory
