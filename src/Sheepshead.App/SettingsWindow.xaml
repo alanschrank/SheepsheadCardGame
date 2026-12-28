@@ -29,8 +29,8 @@
             </ComboBox>
         </Grid>
         <CheckBox x:Name="CallUpBox" Content="Holding the J♦, the picker calls the next jack"/>
-        <CheckBox x:Name="AloneBox" Content="The picker may go alone"/>
-        <CheckBox x:Name="BumpBox" Content="Double on the bump (a losing picker pays double)"/>
+        <CheckBox x:Name="AloneBox" Content="The picker may go alone, one against four"/>
+        <CheckBox x:Name="BumpBox" Content="Double on the bump (a losing picker and partner pay double)"/>
 
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
@@ -61,14 +61,17 @@
             </ComboBox>
         </Grid>
         <CheckBox x:Name="WaitBox" Content="Wait for me after each trick"/>
-        <CheckBox x:Name="ForcedBox" Content="Play my card when I have only one choice"/>
+        <CheckBox x:Name="ForcedBox" Content="Play my card for me when only one is allowed"/>
 
         <TextBlock Style="{StaticResource Head}" Text="Names (you first, then clockwise)" Margin="0,16,0,6"/>
         <UniformGrid x:Name="NameGrid" Rows="1"/>
 
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+        <DockPanel Margin="0,20,0,0" LastChildFill="False">
+            <Button x:Name="ClearButton" Content="Clear history…" Style="{StaticResource ActionButton}" Margin="0" Click="Clear_Click"/>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
             <Button Content="Cancel" IsCancel="True" Style="{StaticResource ActionButton}"/>
             <Button Content="Save" IsDefault="True" Style="{StaticResource PrimaryButton}" Margin="5,0,0,0" Click="Save_Click"/>
-        </StackPanel>
+            </StackPanel>
+        </DockPanel>
     </StackPanel>
 </Window>

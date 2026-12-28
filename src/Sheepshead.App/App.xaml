@@ -9,6 +9,9 @@
         <SolidColorBrush x:Key="Cream" Color="#F6F0E1"/>
         <SolidColorBrush x:Key="Muted" Color="#A9C2BB"/>
         <SolidColorBrush x:Key="Brass" Color="#E3B04B"/>
+        <SolidColorBrush x:Key="PickerFill" Color="#6A4D14"/>
+        <SolidColorBrush x:Key="PartnerFill" Color="#1D5170"/>
+        <SolidColorBrush x:Key="PartnerLine" Color="#8CCDF0"/>
         <SolidColorBrush x:Key="Ink" Color="#1E2423"/>
 
         <Style x:Key="ActionButton" TargetType="Button">

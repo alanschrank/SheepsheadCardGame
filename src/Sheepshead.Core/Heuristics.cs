@@ -25,18 +25,19 @@ public static class Heuristics
         return sum + 0.5 * (3 - hand.Where(c => !c.IsTrump).Select(c => c.Suit).Distinct().Count());
     }
 
-    public const double PickThreshold = 7.2;
+    /// <summary>Where picking started to pay in simulated hands; double losses call for a better hand.</summary>
+    public static double PickThreshold(RuleSet rules) => rules.DoubleOnTheBump ? 8.2 : 7.2;
 
     public static bool ShouldPick(Hand h, int seat)
     {
         var position = (seat - h.Dealer - 1 + Hand.Players) % Hand.Players;
-        return h.MustPick || PickStrength(h.Hands[seat]) >= PickThreshold - 0.15 * position;
+        return h.MustPick || PickStrength(h.Hands[seat]) >= PickThreshold(h.Rules) - 0.15 * position;
     }
 
     /// <summary>Whether six cards are strong enough to double, for the side and level of cracking the hand is at.</summary>
     /// <remarks>The limits are where doubling started to pay in 90,000 simulated hands per partner rule.</remarks>
     public static bool ShouldDouble(Hand h) =>
-        PickStrength(h.Hands[h.Turn]) >= (h.Phase == Phase.Picking ? 9.5 : h.Turn == h.Picker ? h.DeclaredAlone ? 16 : 12.8 : h.Cracks.Count switch { 0 => 10, 1 => 8.7, _ => 11 });
+        PickStrength(h.Hands[h.Turn]) >= (h.Phase == Phase.Picking ? 9.5 : h.Turn == h.Picker ? h.DeclaredAlone ? 16 : 13.5 : h.Cracks.Count switch { 0 => 10, 1 => 9.5, _ => 11 });
 
     /// <summary>All buries with their calls, best first.</summary>
     public static List<(Card A, Card B, CallOption Call, double Score)> RankBuries(Hand h)
@@ -49,19 +50,19 @@ public static class Heuristics
                 var trial = h.Clone();
                 trial.Bury(cards[i], cards[j]);
                 foreach (var call in trial.CallOptions())
-                    plans.Add((cards[i], cards[j], call, BuryScore(trial.Hands[h.Turn], cards[i], cards[j], call)));
+                    plans.Add((cards[i], cards[j], call, BuryScore(trial.Hands[h.Turn], cards[i], cards[j], call, h.Rules.DoubleOnTheBump)));
             }
         return [.. plans.OrderByDescending(p => p.Item4)];
     }
 
-    private static double BuryScore(List<Card> kept, Card a, Card b, CallOption call)
+    private static double BuryScore(List<Card> kept, Card a, Card b, CallOption call, bool doubleLoss)
     {
         double score = a.Points + b.Points;
         foreach (var c in kept)
             score += c.Rank switch { Rank.Queen => 24, Rank.Jack => 19, _ when c.IsTrump => 14, Rank.Ace => 1, Rank.Ten => -7, Rank.King => -4, _ => -3 };
         score += 5 * (3 - kept.Where(c => !c.IsTrump).Select(c => c.Suit).Distinct().Count());
-        // In simulated deals going alone beat having a partner from a strength of about 14.
-        if (call.Alone) score -= 15 * (14.2 - PickStrength(kept));
+        // In simulated deals going alone beat having a partner from a strength of about 14, a little more with double losses.
+        if (call.Alone) score -= 15 * ((doubleLoss ? 14.6 : 14.2) - PickStrength(kept));
         if (call.Under is { } under) score -= 8 + under.Points + (under.IsTrump ? under.Power / 6.0 : 0);
         // A shorter called suit is better: fewer cards of it to lose later.
         if (call.PartnerCard is { IsTrump: false } p) score -= 2 * kept.Count(c => c.Group == p.Suit);

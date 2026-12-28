@@ -33,21 +33,27 @@ public sealed class Ai(Skill skill, Random rng)
     /// <summary>Whether to crack, recrack or re-recrack, and what to blitz along with it.</summary>
     public CrackPlan ChooseCrack(Hand h)
     {
-        bool good;
-        if (skill == Skill.Casual) good = Heuristics.ShouldDouble(h);
-        else
-        {
-            var me = h.Turn;
-            double total = 0;
-            for (var i = 0; i < Samples; i++) total += PlayOut(Sampler.Sample(h, me, rng), me, false);
-            // The other side may double back, and only does so with good cards, so ask for a margin. The picker plays for twice as much.
-            good = total / Samples > (me == h.Picker ? 2 : 1) * CrackMargin;
-        }
+        var good = skill == Skill.Casual ? Heuristics.ShouldDouble(h) : CrackValue(h) > CrackMargin(h);
         return new CrackPlan(good && h.CanCrack, good ? h.AvailableBlitzes() : BlitzPairs.None);
     }
 
-    /// <summary>Average game points, per point at stake, that Strong wants before doubling.</summary>
-    public double CrackMargin { get; init; } = 0.25;
+    /// <summary>Expected game points at the present stake, counted per single stake.</summary>
+    public double CrackValue(Hand h)
+    {
+        var me = h.Turn;
+        double total = 0;
+        for (var i = 0; i < Samples; i++) total += PlayOut(Sampler.Sample(h, me, rng), me, false);
+        return total / Samples;
+    }
+
+    /// <summary>Doubling pays only above these estimates: whoever cracks or recracks is stronger than a sampled hand shows.
+    /// Read off from the actual results of tens of thousands of simulated cracks.</summary>
+    private static double CrackMargin(Hand h) => (h.Rules.DoubleOnTheBump, h.Cracks.Count) switch
+    {
+        (true, 0) => 0.95, (false, 0) => 0.4,
+        (true, 1) => h.Turn == h.Picker ? 0.8 : 0.75, (false, 1) => 1, // the picker plays for twice as much
+        (true, _) => 1.5, _ => 0.3,
+    };
 
     private double PickValue(Hand h)
     {

@@ -13,5 +13,6 @@ Rule changes apply from the next hand. The Rules button in the game explains eve
 - `src/Sheepshead.App`: the window
 - `tests/Sheepshead.Tests`
 
-Settings are stored in `%APPDATA%\Sheepshead\settings.json`. Not included: three- and four-handed play.
+Settings (`settings.json`) and the results of every hand (`history.jsonl`) are stored in `%APPDATA%\Sheepshead`.
+The History button shows the results; Settings has a button to clear them. Not included: three- and four-handed play.
 `Sheepshead THE Game` is a separate, older program; nothing here uses its files.

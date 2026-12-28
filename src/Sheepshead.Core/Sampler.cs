@@ -136,7 +136,13 @@ public static class Sampler
     {
         if (owner == BuriedPile) return c.IsTrump ? 0.08 : c.Points >= 10 ? 2 : 1;
         if (owner == UnderPlayed) return c.Rank >= Rank.Jack ? 0.2 : 1;
-        if (owner == h.Picker) return c.Rank >= Rank.Jack ? 2.2 : c.IsTrump ? 1.6 : 0.6;
+        if (owner == h.Picker)
+        {
+            // Going alone or recracking tells of a much stronger hand than picking does.
+            var strong = (h.DeclaredAlone ? 1 : 0) + (h.Cracks.Contains(owner) ? 1 : 0);
+            if (c.Rank >= Rank.Jack) return strong switch { 0 => 3, 1 => 8, _ => 16 };
+            return c.IsTrump ? strong == 0 ? 1.8 : 3 : strong == 0 ? 0.5 : 0.2;
+        }
         if (owner == BlindPile) return 1;
         if (h.Cracks.Contains(owner)) return c.Rank >= Rank.Jack ? 1.8 : c.IsTrump ? 1.4 : 0.8;
         var position = (owner - h.Dealer - 1 + Hand.Players) % Hand.Players;

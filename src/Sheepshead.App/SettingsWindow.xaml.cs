@@ -11,9 +11,13 @@ public partial class SettingsWindow : Window
 
     public AppSettings Settings { get; private set; }
 
-    public SettingsWindow(AppSettings current)
+    private readonly GameHistory history;
+
+    public SettingsWindow(AppSettings current, GameHistory history)
     {
         InitializeComponent();
+        this.history = history;
+        ClearButton.IsEnabled = history.Records.Count > 0;
         Settings = current;
         // The lists are in the order of the enums.
         PartnerBox.SelectedIndex = (int)current.Rules.Partner;
@@ -41,6 +45,21 @@ public partial class SettingsWindow : Window
 
     private void Partner_Changed(object sender, SelectionChangedEventArgs e) =>
         CallUpBox.IsEnabled = PartnerBox.SelectedIndex == (int)PartnerMethod.JackOfDiamonds;
+
+    private void Clear_Click(object sender, RoutedEventArgs e)
+    {
+        if (MessageBox.Show(this, $"Delete the results of all {history.Records.Count} hands? This cannot be undone.", "Clear history",
+            MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+        try
+        {
+            history.Clear();
+            ClearButton.IsEnabled = false;
+        }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"The history could not be cleared: {x.Message}", "Clear history");
+        }
+    }
 
     private void Save_Click(object sender, RoutedEventArgs e)
     {

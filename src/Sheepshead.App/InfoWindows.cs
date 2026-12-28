@@ -74,8 +74,8 @@ public sealed class RulesWindow : InfoWindow
         Heading("Play");
         Paragraph("The player left of the dealer leads. Follow the suit led if you can; all trump count as one suit. Otherwise play anything. The highest trump wins, or the highest card of the suit led if nobody played trump. The winner leads next.");
         Heading("Score");
-        Paragraph("The picker's side needs 61 points. A win is worth 1, with 91 or more 2, and with every trick 3. A loss costs 1, with 30 or fewer 2, and without a trick 3. Double on the bump doubles losses.");
-        Paragraph("Each opponent wins or loses that amount, the partner the same, and the picker twice as much, or four times as much when alone.");
+        Paragraph("The picker's side needs 61 points. A win is worth 1, with 91 or more 2, and with every trick 3. A loss costs 1, with 30 or fewer 2, and without a trick 3. With double on the bump, which is normally on, the picker's side pays double for a loss.");
+        Paragraph("Each opponent wins or loses that amount, the partner the same, and the picker twice as much, or four times as much when alone. Going alone, one against four, is offered after burying.");
         Heading("Cracking and blitzing (optional)");
         Paragraph("After the call, an opponent may crack to double the hand. The picker or the partner may then recrack, and any opponent may re-recrack. Each doubles the hand again. In the settings you choose whether a player who passed may make the first crack. A partner who recracks gives themselves away.");
         Paragraph("Blitzing shows a pair of black or red queens or jacks, and each pair doubles the hand. The picker blitzes when picking, before seeing the blind. Others blitz on their turn to crack, with or without cracking; the picker's side gets that turn only after a crack.");

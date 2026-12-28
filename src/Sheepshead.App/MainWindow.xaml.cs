@@ -15,6 +15,7 @@ public partial class MainWindow : Window
     private const int Me = 0;
     private AppSettings settings = AppSettings.Load();
     private Table table = new(new Random());
+    private GameHistory history = OpenHistory();
     private Hand? hand;
     private CancellationTokenSource game = new();
 
@@ -32,6 +33,16 @@ public partial class MainWindow : Window
         Loaded += (_, _) => StartGame();
         Closing += (_, _) => game.Cancel();
         PreviewKeyDown += OnKey;
+    }
+
+    private static GameHistory OpenHistory()
+    {
+        try { return new GameHistory(AppSettings.HistoryPath); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show($"The history could not be read and is not updated in this session: {e.Message}", "Sheepshead");
+            return new GameHistory(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"sheepshead-{Guid.NewGuid():N}.jsonl"));
+        }
     }
 
     private string PlayerName(int seat) => settings.Names[seat];
@@ -91,6 +102,8 @@ public partial class MainWindow : Window
         }
         LastHandButton.IsEnabled = true;
         Say(Summary(hand), true);
+        try { history.Add(HandRecord.From(hand, DateTime.Now)); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Say($"The result could not be saved: {e.Message}", true); }
         await Ask("", [("Next hand", true)], [], token);
     }
 
@@ -178,7 +191,7 @@ public partial class MainWindow : Window
         {
             var choices = options.Where(o => !o.Alone).Select(o => o.PartnerCard!.Value).Distinct()
                 .Select(c => (calledAce ? $"Call {c}" : next.Hands[Me].Concat(next.Buried).Contains(c) ? "Say nothing (you hold the J♦)" : $"Partner: {c}", (object)c)).ToList();
-            if (options.Any(o => o.Alone)) choices.Add(("Go alone", "alone"));
+            if (options.Any(o => o.Alone)) choices.Add(("Go alone (1 against 4)", "alone"));
             choices.Add(("Change bury", "back"));
             var needsUnder = options.Any(o => o.Under is not null);
             var answer = await Ask(needsUnder ? "You have no card of a suit you can call. Call an ace, then choose a card to stand in for it." : "Who is your partner?", choices, [], token);
@@ -282,7 +295,7 @@ public partial class MainWindow : Window
         if (h.TrickWinners.Count == 0) clearedTricks = 0;
         TableTop.Children.Clear();
         var partner = settings.Rules == h.Rules ? "" : " (new rules from the next hand)";
-        StatusText.Text = $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}   ·   {(h.Rules.Partner == PartnerMethod.CalledAce ? "Called ace" : "Jack of diamonds")}{partner}" + (h.Multiplier > 1 ? $"   ·   ×{h.Multiplier}" : "");
+        StatusText.Text = $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}   ·   {(h.Rules.Partner == PartnerMethod.CalledAce ? "Called ace" : "Jack of diamonds")}{partner}" + (h.Multiplier > 1 ? $"   ·   ×{h.Multiplier}" : "") + Sides(h);
         HintButton.IsEnabled = choice is not null && h.Phase is Phase.Picking or Phase.Burying or Phase.Cracking or Phase.Playing;
 
         for (var s = 1; s < Hand.Players; s++) Place(SeatPanel(h, s), SeatSpots[s].X, SeatSpots[s].Y);
@@ -318,6 +331,24 @@ public partial class MainWindow : Window
         Place(new Grid { Width = 1000, Children = { SeatPanel(h, Me) } }, 0, 668);
     }
 
+    /// <summary>Whether this seat may be shown as the partner: once it is known, or to the partner themselves.</summary>
+    private static bool ShowsPartner(Hand h, int seat) => seat == h.PartnerSeat && (h.PartnerRevealed || seat == Me || h.Phase == Phase.Done);
+
+    private string Sides(Hand h)
+    {
+        if (h.Picker is not { } picker) return "";
+        var partner = h.DeclaredAlone ? "alone against four"
+            : h.PartnerSeat is { } p && ShowsPartner(h, p) ? $"Partner: {PlayerName(p)}"
+            : h.PartnerCard is { } c ? $"Partner: has the {c}" : "";
+        return $"   ·   Picker: {PlayerName(picker)}" + (partner == "" ? "" : $"   ·   {partner}");
+    }
+
+    private Border Badge(string text, string fill) => new()
+    {
+        Background = Res(fill), CornerRadius = new CornerRadius(4), Padding = new Thickness(7, 0, 7, 1), Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center,
+        Child = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeights.Bold, Foreground = Res("Ink") },
+    };
+
     private void Place(UIElement e, double x, double y)
     {
         Canvas.SetLeft(e, x);
@@ -329,8 +360,8 @@ public partial class MainWindow : Window
     {
         var tags = new List<string>();
         if (seat == h.Dealer) tags.Add("Dealer");
-        if (seat == h.Picker) tags.Add(h.DeclaredAlone ? "Picker, alone" : h.PartnerCard is { } c ? $"Picker, {c}" : "Picker");
-        if (seat == h.PartnerSeat && (h.PartnerRevealed || seat == Me || h.Phase == Phase.Done)) tags.Add("Partner");
+        var isPicker = seat == h.Picker;
+        var isPartner = ShowsPartner(h, seat);
         for (var i = 0; i < h.Cracks.Count; i++) if (h.Cracks[i] == seat) tags.Add(CrackWord(i));
         if (h.Blitzes[seat] != 0) tags.Add("blitz");
         var tricks = h.TrickWinners.Count(w => w == seat);
@@ -340,7 +371,11 @@ public partial class MainWindow : Window
         var head = new TextBlock { FontSize = 16, HorizontalAlignment = HorizontalAlignment.Center };
         head.Inlines.Add(new Run(PlayerName(seat)) { FontWeight = FontWeights.SemiBold });
         head.Inlines.Add(new Run($"   {score:+0;−0;0}") { Foreground = Res(score < 0 ? "Muted" : "Brass") });
-        var panel = new StackPanel { Children = { head, new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, Foreground = Res("Muted"), HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 18, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center } } };
+        var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 19 };
+        if (isPicker) line.Children.Add(Badge(h.DeclaredAlone ? "PICKER, ALONE" : h.PartnerCard is { } c ? $"PICKER, {c}" : "PICKER", "Brass"));
+        if (isPartner) line.Children.Add(Badge("PARTNER", "PartnerLine"));
+        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, Foreground = Res(isPicker || isPartner ? "Cream" : "Muted") });
+        var panel = new StackPanel { Children = { head, line } };
         if (seat != Me)
         {
             var fan = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0), Height = 54 };
@@ -353,7 +388,8 @@ public partial class MainWindow : Window
         return new Border
         {
             Child = panel, Width = 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(2), BorderBrush = active ? Res("Brass") : Brushes.Transparent, Background = Res("FeltDark"),
+            BorderThickness = new Thickness(2), BorderBrush = active ? Brushes.White : isPicker ? Res("Brass") : isPartner ? Res("PartnerLine") : Brushes.Transparent,
+            Background = Res(isPicker ? "PickerFill" : isPartner ? "PartnerFill" : "FeltDark"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
     }
@@ -450,7 +486,7 @@ public partial class MainWindow : Window
 
     private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new SettingsWindow(settings) { Owner = this };
+        var dialog = new SettingsWindow(settings, history) { Owner = this };
         if (dialog.ShowDialog() != true) return;
         settings = dialog.Settings;
         try { settings.Save(); }
@@ -460,6 +496,8 @@ public partial class MainWindow : Window
         }
         Draw();
     }
+
+    private void History_Click(object sender, RoutedEventArgs e) => new HistoryWindow(history, settings.Names) { Owner = this }.ShowDialog();
 
     private void Rules_Click(object sender, RoutedEventArgs e) => new RulesWindow { Owner = this }.ShowDialog();
 

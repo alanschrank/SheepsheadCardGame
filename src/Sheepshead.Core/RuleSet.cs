@@ -51,8 +51,8 @@ public sealed record RuleSet
     /// <summary>The picker may choose to play without a partner.</summary>
     public bool AllowAlone { get; init; } = true;
 
-    /// <summary>A losing picker's side pays double.</summary>
-    public bool DoubleOnTheBump { get; init; }
+    /// <summary>A losing picker and partner pay double.</summary>
+    public bool DoubleOnTheBump { get; init; } = true;
 
     /// <summary>Opponents may double the hand, the picker's side may double back, and opponents once more.</summary>
     public CrackRule Crack { get; init; }

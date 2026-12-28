@@ -16,10 +16,11 @@ public sealed record AppSettings
     /// <summary>Pause between computer plays, in milliseconds.</summary>
     public int Pace { get; init; } = 700;
     public bool WaitAfterTrick { get; init; }
-    public bool PlayForcedCards { get; init; }
+    public bool PlayForcedCards { get; init; } = true;
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead", "settings.json");
+    private static readonly string Folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead");
+    private static readonly string FilePath = Path.Combine(Folder, "settings.json");
+    public static readonly string HistoryPath = Path.Combine(Folder, "history.jsonl");
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public static AppSettings Load()
