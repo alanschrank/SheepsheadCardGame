@@ -60,6 +60,8 @@ public sealed record PlayStyle
     public double GoVoid { get; init; }
 
     // Leading.
+    /// <summary>Opponents of the picker lead fail if they can, unless leading a top trump will probably clear the trump still out.</summary>
+    public bool OpponentsSaveTrump { get; init; } = true;
     public double LeadYield { get; init; } = 0.6;
     public double LeadOwnPoints { get; init; } = 1;
     public double LeadPoints { get; init; } = 8;

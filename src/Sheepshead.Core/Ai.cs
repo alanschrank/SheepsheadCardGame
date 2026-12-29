@@ -13,6 +13,10 @@ public sealed class Ai(Skill skill, Random rng)
 {
     public int Samples { get; init; } = 60;
 
+    /// <summary>The rules of thumb this player goes by and expects of others; its usual ones if not set.</summary>
+    public PlayStyle? Style { get; init; }
+    private PlayStyle Rules => Style ?? (skill == Skill.Expert ? Search.Style : PlayStyle.Casual);
+
     /// <summary>Used by Expert only.</summary>
     public SearchOptions Search { get; init; } = new();
 
@@ -91,9 +95,9 @@ public sealed class Ai(Skill skill, Random rng)
 
     public Card ChoosePlay(Hand h)
     {
-        var legal = h.LegalPlays();
+        var legal = Heuristics.SensiblePlays(h, Rules);
         if (legal.Count == 1) return legal[0];
-        return skill == Skill.Casual ? Heuristics.ChoosePlay(h) : Best(h, legal, (s, c) => s.PlayCard(c));
+        return skill == Skill.Casual ? Heuristics.ChoosePlay(h, Rules) : Best(h, legal, (s, c) => s.PlayCard(c));
     }
 
     /// <summary>Tries every option on the same sampled deals and returns the one that does best on average.</summary>
@@ -120,10 +124,10 @@ public sealed class Ai(Skill skill, Random rng)
     }
 
     /// <summary>Finishes a sampled hand by rules of thumb; game points, nudged by card points to separate close options.</summary>
-    private static double PlayOut(Hand h, int me, bool nudge = true)
+    private double PlayOut(Hand h, int me, bool nudge = true)
     {
         if (h.Phase == Phase.Cracking) h.EndCracking();
-        while (h.Phase == Phase.Playing) h.PlayCard(Heuristics.ChoosePlay(h));
+        while (h.Phase == Phase.Playing) h.PlayCard(Heuristics.ChoosePlay(h, Rules));
         return Value(h, me, nudge);
     }
 

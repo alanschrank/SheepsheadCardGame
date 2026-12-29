@@ -73,12 +73,38 @@ public static class Heuristics
 
     public static Card ChoosePlay(Hand h, PlayStyle? style = null)
     {
-        var legal = h.LegalPlays();
+        style ??= PlayStyle.Casual;
+        var legal = SensiblePlays(h, style);
         if (legal.Count == 1) return legal[0];
-        var scores = ScorePlays(h, legal, style ?? PlayStyle.Casual);
+        var scores = ScorePlays(h, legal, style);
         var best = 0;
         for (var i = 1; i < scores.Length; i++) if (scores[i] > scores[best]) best = i;
         return legal[best];
+    }
+
+    /// <summary>The legal cards, without the trump that an opponent of the picker should not lead: it takes trump from friends
+    /// and does the picker's work. The exception is a top trump that will probably clear the trump still out.</summary>
+    internal static List<Card> SensiblePlays(Hand h, PlayStyle style)
+    {
+        var legal = h.LegalPlays();
+        if (!style.OpponentsSaveTrump || h.CurrentTrick is not null || h.IsLeaster || h.Turn == h.Picker || h.Turn == h.PartnerSeat || legal.All(c => c.IsTrump)) return legal;
+        var top = ClearingTrump(h);
+        return legal.Where(c => !c.IsTrump || (top & c.Bit) != 0).ToList();
+    }
+
+    /// <summary>The trump that beat all trump still out, if leading them is likely to clear it: when few are out, no more than
+    /// this player holds, or when two leads in a row would win. In simulated hands such leads gained about half a point and
+    /// other trump leads lost as much.</summary>
+    internal static uint ClearingTrump(Hand h)
+    {
+        var mine = 0u;
+        foreach (var c in h.Hands[h.Turn]) mine |= c.Bit;
+        mine &= TrumpMask;
+        var others = TrumpMask & ~h.SeenMask & ~mine;
+        var top = 0u;
+        foreach (var c in h.Hands[h.Turn]) if (c.IsTrump && (HigherMask[c.Index] & others) == 0) top |= c.Bit;
+        var (held, still) = (BitOperations.PopCount(mine), BitOperations.PopCount(others));
+        return still <= 2 || held >= still || BitOperations.PopCount(top) >= 2 && still <= 5 ? top : 0;
     }
 
     /// <summary>How good each legal card looks to the player whose turn it is.</summary>
@@ -179,7 +205,7 @@ public static class Heuristics
         }
         else
         {
-            if (c.IsTrump) score -= w.OpponentLeadTrump;
+            if (c.IsTrump) score -= w.OpponentsSaveTrump && (ClearingTrump(h) & c.Bit) != 0 ? 0 : w.OpponentLeadTrump;
             else if (h.CalledSuit == c.Group && !h.CalledSuitLed) score += w.LeadCalledSuit; // flush out the called ace
         }
         if (!c.IsTrump) score -= w.LeadLongSuit * (h.Hands[me].Count(o => o.Group == c.Group) - 1);

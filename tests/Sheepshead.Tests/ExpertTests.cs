@@ -60,6 +60,61 @@ public class ExpertTests(ITestOutputHelper output)
     }
 }
 
+public class LeadTests(ITestOutputHelper output)
+{
+    private static Card C(string s) => Card.Deck.Single(c => c.ToString() == s);
+    private static Card[] Cards(string s) => [.. s.Split(' ').Select(C)];
+
+    /// <summary>Leading trump usually helps the picker, so opponents lead fail, unless a top trump clears what is still out.</summary>
+    [Theory]
+    [InlineData(Skill.Casual, 1500)]
+    [InlineData(Skill.Strong, 400)]
+    [InlineData(Skill.Expert, 150)]
+    public void Opponents_lead_trump_only_to_clear_it(Skill skill, int hands)
+    {
+        int choices = 0, clearing = 0, pickerTrump = 0;
+        for (var n = 0; n < hands; n++)
+        {
+            var rng = new Random(n);
+            var ai = new Ai(skill, rng) { Samples = 10, Search = new() { Deals = 32 } };
+            var h = Hand.Deal(new RuleSet { Partner = (PartnerMethod)(n % 2) }, n % 5, rng);
+            while (h.Phase != Phase.Done)
+            {
+                var choice = h.Phase == Phase.Playing && !h.IsLeaster && h.CurrentTrick is null && h.LegalPlays().Any(c => !c.IsTrump);
+                var (seat, trick, top) = (h.Turn, h.TrickWinners.Count, choice ? Heuristics.ClearingTrump(h) : 0);
+                ai.Act(h);
+                if (!choice) continue;
+                var led = h.Tricks[trick].Plays[0].Card;
+                if (seat == h.Picker || seat == h.PartnerSeat) { if (led.IsTrump) pickerTrump++; continue; }
+                choices++;
+                if (!led.IsTrump) continue;
+                Assert.NotEqual(0u, top & led.Bit);
+                Assert.True(h.TrickWinners.Count == trick || h.TrickWinners[trick] == seat); // nothing could beat it
+                clearing++;
+            }
+        }
+        output.WriteLine($"{skill}: {choices} choices, {clearing} led trump to clear it");
+        Assert.True(choices > 20 && clearing > 0 && pickerTrump > 5, $"{choices} choices, {clearing} clearing, {pickerTrump} by the picker's side");
+    }
+
+    [Theory]
+    [InlineData("Q♣ Q♠ Q♥ Q♦ J♣ 7♠")] // nine are still out
+    [InlineData("Q♣ Q♠ A♣ A♠ 7♣ 7♠")] // twelve
+    public void Top_trump_is_saved_while_many_are_out(string mine)
+    {
+        var hand = Cards(mine);
+        var rest = Card.Deck.Except(hand).ToArray();
+        var h = Hand.FromCards(new RuleSet { Partner = PartnerMethod.JackOfDiamonds }, 4, [hand, rest[..6], rest[6..12], rest[12..18], rest[18..24]], rest[24..]);
+        h.Pass();
+        h.Pick();
+        h.Bury(h.Hands[1][0], h.Hands[1][1]);
+        h.Call(h.CallOptions()[0]);
+        while (h.Phase == Phase.Cracking) h.Respond(false);
+        Assert.Equal(0, h.Turn);
+        Assert.Equal(0u, Heuristics.ClearingTrump(h));
+    }
+}
+
 public class EndgameTests(ITestOutputHelper output)
 {
     /// <summary>The fast search must agree with trying every line of play through the real rules.</summary>
