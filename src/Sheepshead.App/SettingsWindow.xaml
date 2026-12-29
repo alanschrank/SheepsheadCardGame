@@ -15,10 +15,19 @@
             <Button x:Name="ClearButton" Content="Clear history…" Style="{StaticResource ActionButton}" Margin="0" Click="Clear_Click"/>
             <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
             <Button Content="Cancel" IsCancel="True" Style="{StaticResource ActionButton}"/>
-            <Button Content="Save" IsDefault="True" Style="{StaticResource PrimaryButton}" Margin="5,0,0,0" Click="Save_Click"/>
+            <Button Content="OK" IsDefault="True" Style="{StaticResource PrimaryButton}" Margin="5,0,0,0" Click="Save_Click"/>
             </StackPanel>
         </DockPanel>
-        <Grid>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,16">
+            <Label Content="Confi_guration" Target="{Binding ElementName=ConfigBox}" Width="170"/>
+            <Button x:Name="DeleteConfigButton" DockPanel.Dock="Right" Content="Delete…" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Click="DeleteConfig_Click" AutomationProperties.Name="Delete configuration"/>
+            <Button DockPanel.Dock="Right" Content="Save as…" Style="{StaticResource ActionButton}" Margin="8,0,0,0" Click="SaveConfig_Click" AutomationProperties.Name="Save configuration as"/>
+            <Grid>
+                <ComboBox x:Name="ConfigBox" DisplayMemberPath="Name" SelectionChanged="Config_Changed" AutomationProperties.Name="Configuration" VerticalAlignment="Center"/>
+                <TextBlock x:Name="ConfigHint" IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0" Foreground="#5F6866"/>
+            </Grid>
+        </DockPanel>
+        <Grid x:Name="Fields">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="32"/><ColumnDefinition/></Grid.ColumnDefinitions>
         <StackPanel>
         <TextBlock Style="{StaticResource Head}" Text="Rules (from the next hand)"/>
@@ -39,6 +48,7 @@
             </ComboBox>
         </Grid>
         <CheckBox x:Name="CallUpBox" Content="Holding the J♦, the picker calls the next jack"/>
+        <CheckBox x:Name="UnderBox" Content="Turn up the picker's face-down card when it is played"/>
         <CheckBox x:Name="AloneBox" Content="The picker may go alone, one against four"/>
         <CheckBox x:Name="BumpBox" Content="Double on the bump (a losing picker and partner pay double)"/>
 

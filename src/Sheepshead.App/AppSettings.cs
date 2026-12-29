@@ -30,18 +30,26 @@ public sealed record AppSettings
     /// <summary>SHEEPSHEAD_DATA names another folder, so that trying things out leaves real results alone.</summary>
     private static readonly string Folder = Environment.GetEnvironmentVariable("SHEEPSHEAD_DATA") is { Length: > 0 } other ? other : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead");
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
-    public static readonly string HistoryPath = Path.Combine(Folder, "history.jsonl"), DealsPath = Path.Combine(Folder, "deals.json");
-    private static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
+    public static readonly string HistoryPath = Path.Combine(Folder, "history.jsonl"), DealsPath = Path.Combine(Folder, "deals.json"), ConfigurationsPath = Path.Combine(Folder, "configurations.json");
+    public static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };
 
     public static AppSettings Load()
     {
         try
         {
-            var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
-            return s is { Rules: not null, Names: { Length: Hand.Players } names } && names.All(n => !string.IsNullOrWhiteSpace(n)) ? s with { Pace = Math.Clamp(s.Pace, 0, 5000), Skill = Enum.IsDefined(s.Skill) ? s.Skill : Skill.Strong, FlashAfter = Math.Clamp(s.FlashAfter, 0, MaxFlashAfter), KeepDeals = Math.Clamp(s.KeepDeals, 0, MaxKeepDeals) } : new();
+            return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json)?.Cleaned() ?? new();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
     }
+
+    /// <summary>These settings with anything impossible put right, in case the file was edited.</summary>
+    public AppSettings Cleaned() => this is { Rules: not null, Names: { Length: Hand.Players } names } && names.All(n => !string.IsNullOrWhiteSpace(n))
+        ? this with
+        {
+            Pace = Math.Clamp(Pace, 0, 5000), Skill = Enum.IsDefined(Skill) ? Skill : Skill.Strong,
+            FlashAfter = Math.Clamp(FlashAfter, 0, MaxFlashAfter), KeepDeals = Math.Clamp(KeepDeals, 0, MaxKeepDeals),
+        }
+        : new();
 
     public void Save()
     {

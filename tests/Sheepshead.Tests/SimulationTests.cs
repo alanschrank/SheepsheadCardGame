@@ -22,7 +22,7 @@ public class RandomGameTests
     [Theory, MemberData(nameof(AllRules))]
     public void Random_games_obey_the_rules(PartnerMethod partner, NoPickRule noPick, bool callUp, bool bump)
     {
-        var rules = new RuleSet { Partner = partner, NoPick = noPick, CallUp = callUp, DoubleOnTheBump = bump, Crack = callUp ? CrackRule.AnyOpponent : CrackRule.AfterPicker, Blitz = AllBlitzes };
+        var rules = new RuleSet { Partner = partner, NoPick = noPick, CallUp = callUp, UnderFaceUp = callUp, DoubleOnTheBump = bump, Crack = callUp ? CrackRule.AnyOpponent : CrackRule.AfterPicker, Blitz = AllBlitzes };
         var rng = new Random(11);
         for (var n = 0; n < 1500; n++)
         {
@@ -78,7 +78,7 @@ public class FairnessTests
         var driver = new Ai(Skill.Casual, rng);
         for (var n = 0; n < (skill == Skill.Casual ? 400 : 25); n++)
         {
-            var h = Hand.Deal(new RuleSet { Partner = partner, CallUp = n % 2 == 0, Crack = CrackRule.AnyOpponent, Blitz = (BlitzPairs)15 }, rng.Next(5), rng);
+            var h = Hand.Deal(new RuleSet { Partner = partner, CallUp = n % 2 == 0, UnderFaceUp = n % 2 == 0, Crack = CrackRule.AnyOpponent, Blitz = (BlitzPairs)15 }, rng.Next(5), rng);
             while (h.Phase != Phase.Done)
             {
                 var other = Sampler.Sample(h, h.Turn, rng);

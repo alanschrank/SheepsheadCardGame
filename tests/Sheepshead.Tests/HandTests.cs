@@ -119,6 +119,29 @@ public class HandTests
         Assert.Equal(0u, h.SeenMask & C("QD").Bit);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Stand_in_card_is_known_to_all_only_when_the_rules_turn_it_up(bool faceUp)
+    {
+        var h = Setup(Ace with { UnderFaceUp = faceUp }, "7H 8H", "KS 7C 8C 9C 10C KC", "QC QS JC JS QD 7D", "AS 10S 8S AC QH 9H");
+        h.Pass();
+        PickAndBury(h, "7H 8H");
+        h.Call(new CallOption(C("AS"), C("QD")));
+        h.PlayCard(C("KS"));
+        Assert.Equal(0u, h.SeenMask & C("QD").Bit); // still waiting on the table
+        h.PlayCard(C("QD"));
+        Assert.NotEqual(1, h.CurrentTrick!.Plays[h.BestPlay(h.CurrentTrick)].Seat);
+        Assert.Equal(faceUp, (h.SeenMask & C("QD").Bit) != 0);
+
+        // What another player imagines has the right card when it was shown, and usually another one when it was not.
+        var rng = new Random(5);
+        var right = Enumerable.Range(0, 200).Count(_ => Sampler.Sample(h, 2, rng) is { } s && s.Under == C("QD") && s.Tricks[0].Plays[1].Card == C("QD"));
+        if (faceUp) Assert.Equal(200, right); else Assert.InRange(right, 0, 100);
+        foreach (var s in Enumerable.Range(0, 50).Select(_ => Sampler.Sample(h, 2, rng)))
+            Assert.Equal(32, s.Hands.SelectMany(x => x).Concat(s.Buried).Concat(s.Tricks[0].Plays.Select(p => p.Card)).Distinct().Count());
+    }
+
     [Fact]
     public void Jack_of_diamonds_partner_and_calling_up()
     {

@@ -43,7 +43,7 @@ public sealed class LastHandWindow : InfoWindow
                     Children =
                     {
                         new CardView(p.Card, marked: p.Seat == h.TrickWinners[i], scale: 0.62) { HorizontalAlignment = HorizontalAlignment.Left },
-                        new TextBlock { Text = names[p.Seat] + (p.FaceDown ? " (down)" : ""), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis },
+                        new TextBlock { Text = names[p.Seat] + (h.Hides(p) ? " (down)" : p.FaceDown ? " (stand-in)" : ""), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis },
                     },
                 });
             row.Children.Add(new TextBlock { Text = $"{h.Tricks[i].Points} points", VerticalAlignment = VerticalAlignment.Center });
@@ -68,7 +68,7 @@ public sealed class RulesWindow : InfoWindow
         Heading("Partner: called ace");
         Paragraph("The picker calls a fail ace they don't hold, in a suit they do hold. Whoever has it is the partner, and stays secret until it is played.");
         Paragraph("When the called suit is first led, the partner must play the ace. Until then the partner may not throw it on another suit or lead a different card of that suit, and the picker must keep a card of the suit.");
-        Paragraph("A picker with no card of a callable suit chooses any card to play face down in its place. It cannot win a trick. A picker with all three fail aces calls a ten instead.");
+        Paragraph("A picker with no card of a callable suit chooses any card to play face down in its place. It lies beside the picker until it is played, and cannot win a trick. It stays face down when played, unless the settings say to turn it up. A picker with all three fail aces calls a ten instead.");
         Heading("Partner: jack of diamonds");
         Paragraph("Whoever holds the J♦ is the partner. If the picker has it, the next jack up is called instead: J♥, then J♠, then J♣. With calling up turned off, the picker is alone, and doesn't have to say so.");
         Heading("Play");

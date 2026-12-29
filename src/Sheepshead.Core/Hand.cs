@@ -4,6 +4,7 @@ namespace Sheepshead.Core;
 
 public enum Phase { Picking, Burying, Calling, Cracking, Playing, Done }
 
+/// <summary>A card played. FaceDown marks the picker's stand-in for the called suit, which cannot win, even if the rules show it.</summary>
 public readonly record struct Play(int Seat, Card Card, bool FaceDown);
 
 public sealed class Trick
@@ -237,6 +238,9 @@ public sealed class Hand
         NextOffer();
     }
 
+    /// <summary>Whether the players may not see which card was played.</summary>
+    public bool Hides(Play play) => play.FaceDown && !Rules.UnderFaceUp;
+
     // ---- Cracking and blitzing ----
 
     /// <summary>Whether the seat whose turn it is may double now: crack, recrack or re-recrack.</summary>
@@ -350,7 +354,7 @@ public sealed class Hand
         var play = new Play(Turn, card, card == Under);
         Hands[Turn].Remove(card);
         trick.Plays.Add(play);
-        if (!play.FaceDown) SeenMask |= card.Bit;
+        if (!Hides(play)) SeenMask |= card.Bit;
         if (trick.Plays.Count == 1 && CalledSuit is { } suit && GroupOf(play) == suit) CalledSuitLed = true;
         if (card == PartnerCard && !play.FaceDown) PartnerRevealed = true;
         if (trick.Plays.Count < Players) { Turn = (Turn + 1) % Players; return; }

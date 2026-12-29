@@ -1,6 +1,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using Sheepshead.Core;
 
 namespace Sheepshead.App;
@@ -14,43 +15,121 @@ public partial class SettingsWindow : Window
     private readonly GameHistory history;
     private readonly RecentDeals recent;
 
+    private readonly Configurations configurations = new(AppSettings.ConfigurationsPath);
+    private bool filling;
+    private string lastName = "";
+
     public SettingsWindow(AppSettings current, GameHistory history, RecentDeals recent)
     {
         InitializeComponent();
         this.history = history;
         this.recent = recent;
-        ClearButton.IsEnabled = history.Records.Count + recent.Deals.Count > 0;
-        FlashBox.Text = $"{current.FlashAfter}";
-        KeepBox.Text = $"{current.KeepDeals}";
         Settings = current;
-        // The lists are in the order of the enums.
-        PartnerBox.SelectedIndex = (int)current.Rules.Partner;
-        NoPickBox.SelectedIndex = (int)current.Rules.NoPick;
-        CallUpBox.IsChecked = current.Rules.CallUp;
-        AloneBox.IsChecked = current.Rules.AllowAlone;
-        BumpBox.IsChecked = current.Rules.DoubleOnTheBump;
-        CrackBox.SelectedIndex = (int)current.Rules.Crack;
+        ClearButton.IsEnabled = history.Records.Count + recent.Deals.Count > 0;
         foreach (var pair in Blitz.Pairs)
         {
             var name = Blitz.Name(pair);
-            BlitzGrid.Children.Add(new CheckBox { Content = char.ToUpperInvariant(name[0]) + name[1..], Tag = pair, IsChecked = current.Rules.Blitz.HasFlag(pair) });
+            BlitzGrid.Children.Add(new CheckBox { Content = char.ToUpperInvariant(name[0]) + name[1..], Tag = pair });
         }
-        SkillBox.SelectedIndex = (int)current.Skill;
-        PaceBox.SelectedIndex = Array.IndexOf(Paces, Paces.MinBy(p => Math.Abs(p - current.Pace)));
-        DeckBox.SelectedIndex = (int)current.Deck;
-        BackBox.SelectedIndex = (int)current.Back;
-        WaitBox.IsChecked = current.WaitAfterTrick;
-        ForcedBox.IsChecked = current.PlayForcedCards;
         for (var i = 0; i < Hand.Players; i++)
         {
-            var box = new TextBox { Text = current.Names[i] };
+            var box = new TextBox();
             AutomationProperties.SetName(box, $"Name {i + 1}");
             NameGrid.Children.Add(box);
         }
+        KeepBox.Text = $"{current.KeepDeals}";
+        Fill(current);
+        Fields.AddHandler(ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => ShowMatching()));
+        Fields.AddHandler(Selector.SelectionChangedEvent, new SelectionChangedEventHandler((_, _) => ShowMatching()));
+        Fields.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => ShowMatching()));
+        ListConfigurations();
+    }
+
+    /// <summary>Shows settings in the window, except how many hands to keep.</summary>
+    private void Fill(AppSettings s)
+    {
+        filling = true;
+        FlashBox.Text = $"{s.FlashAfter}";
+        // The lists are in the order of the enums.
+        PartnerBox.SelectedIndex = (int)s.Rules.Partner;
+        NoPickBox.SelectedIndex = (int)s.Rules.NoPick;
+        CallUpBox.IsChecked = s.Rules.CallUp;
+        UnderBox.IsChecked = s.Rules.UnderFaceUp;
+        AloneBox.IsChecked = s.Rules.AllowAlone;
+        BumpBox.IsChecked = s.Rules.DoubleOnTheBump;
+        CrackBox.SelectedIndex = (int)s.Rules.Crack;
+        foreach (var box in BlitzGrid.Children.OfType<CheckBox>()) box.IsChecked = s.Rules.Blitz.HasFlag((BlitzPairs)box.Tag);
+        SkillBox.SelectedIndex = (int)s.Skill;
+        PaceBox.SelectedIndex = Array.IndexOf(Paces, Paces.MinBy(p => Math.Abs(p - s.Pace)));
+        DeckBox.SelectedIndex = (int)s.Deck;
+        BackBox.SelectedIndex = (int)s.Back;
+        WaitBox.IsChecked = s.WaitAfterTrick;
+        ForcedBox.IsChecked = s.PlayForcedCards;
+        for (var i = 0; i < Hand.Players; i++) ((TextBox)NameGrid.Children[i]).Text = s.Names[i];
+        filling = false;
+    }
+
+    // ---- Named configurations ----
+
+    private void ListConfigurations()
+    {
+        filling = true;
+        ConfigBox.ItemsSource = configurations.Items.ToList();
+        ConfigBox.IsEnabled = configurations.Items.Count > 0;
+        filling = false;
+        ShowMatching();
+    }
+
+    /// <summary>Shows the name of the settings in the window, or that they have none.</summary>
+    private void ShowMatching()
+    {
+        if (filling) return;
+        filling = true;
+        var match = int.TryParse(FlashBox.Text, out var flash) ? configurations.Matching(Read(flash)) : null;
+        ConfigBox.SelectedItem = match;
+        if (match is not null) lastName = match.Name;
+        ConfigHint.Text = match is not null ? "" : configurations.Items.Count == 0 ? "None saved yet" : lastName == "" ? "Not saved" : $"Changed from {lastName}";
+        DeleteConfigButton.IsEnabled = match is not null;
+        filling = false;
+    }
+
+    private void Config_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (filling || ConfigBox.SelectedItem is not Configuration chosen) return;
+        Fill(chosen.Settings);
+        ShowMatching();
+    }
+
+    private void SaveConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (!TryNumber(FlashBox, AppSettings.MaxFlashAfter, "The seconds before your name flashes", out var flash)) return;
+        var dialog = new NameWindow(lastName) { Owner = this };
+        if (dialog.ShowDialog() != true) return;
+        var name = dialog.Chosen;
+        if (configurations.Find(name) is { } old && MessageBox.Show(this, $"Replace the configuration \u201c{old.Name}\u201d with the settings shown?", "Save configuration", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+        ChangeConfigurations(() => configurations.Save(name, Read(flash)));
+    }
+
+    private void DeleteConfig_Click(object sender, RoutedEventArgs e)
+    {
+        if (ConfigBox.SelectedItem is not Configuration chosen) return;
+        if (MessageBox.Show(this, $"Delete the configuration \u201c{chosen.Name}\u201d? The settings shown stay as they are.", "Delete configuration", MessageBoxButton.OKCancel, MessageBoxImage.Warning, MessageBoxResult.Cancel) != MessageBoxResult.OK) return;
+        lastName = "";
+        ChangeConfigurations(() => configurations.Delete(chosen.Name));
+    }
+
+    private void ChangeConfigurations(Action change)
+    {
+        try { change(); }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException)
+        {
+            MessageBox.Show(this, $"The configurations could not be saved: {x.Message}", "Configurations");
+        }
+        ListConfigurations();
     }
 
     private void Partner_Changed(object sender, SelectionChangedEventArgs e) =>
-        CallUpBox.IsEnabled = PartnerBox.SelectedIndex == (int)PartnerMethod.JackOfDiamonds;
+        CallUpBox.IsEnabled = !(UnderBox.IsEnabled = PartnerBox.SelectedIndex == (int)PartnerMethod.CalledAce);
 
     private void Deck_Changed(object sender, SelectionChangedEventArgs e)
     {
@@ -91,25 +170,27 @@ public partial class SettingsWindow : Window
     {
         if (!TryNumber(FlashBox, AppSettings.MaxFlashAfter, "The seconds before your name flashes", out var flash)) return;
         if (!TryNumber(KeepBox, AppSettings.MaxKeepDeals, "The number of hands to keep", out var keep)) return;
-        Settings = Settings with
-        {
-            Rules = new RuleSet
-            {
-                Partner = (PartnerMethod)PartnerBox.SelectedIndex, NoPick = (NoPickRule)NoPickBox.SelectedIndex,
-                CallUp = CallUpBox.IsChecked == true, AllowAlone = AloneBox.IsChecked == true, DoubleOnTheBump = BumpBox.IsChecked == true,
-                Crack = (CrackRule)CrackBox.SelectedIndex,
-                Blitz = BlitzGrid.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Aggregate(BlitzPairs.None, (all, b) => all | (BlitzPairs)b.Tag),
-            },
-            Skill = (Skill)SkillBox.SelectedIndex,
-            Pace = Paces[PaceBox.SelectedIndex],
-            Deck = (DeckStyle)DeckBox.SelectedIndex,
-            Back = (DeckBack)BackBox.SelectedIndex,
-            FlashAfter = flash,
-            KeepDeals = keep,
-            WaitAfterTrick = WaitBox.IsChecked == true,
-            PlayForcedCards = ForcedBox.IsChecked == true,
-            Names = [.. NameGrid.Children.OfType<TextBox>().Select((b, i) => string.IsNullOrWhiteSpace(b.Text) ? Settings.Names[i] : b.Text.Trim())],
-        };
+        Settings = Read(flash) with { KeepDeals = keep };
         DialogResult = true;
     }
+
+    /// <summary>The settings as the window shows them.</summary>
+    private AppSettings Read(int flash) => Settings with
+    {
+        Rules = new RuleSet
+        {
+            Partner = (PartnerMethod)PartnerBox.SelectedIndex, NoPick = (NoPickRule)NoPickBox.SelectedIndex,
+            CallUp = CallUpBox.IsChecked == true, UnderFaceUp = UnderBox.IsChecked == true, AllowAlone = AloneBox.IsChecked == true, DoubleOnTheBump = BumpBox.IsChecked == true,
+            Crack = (CrackRule)CrackBox.SelectedIndex,
+            Blitz = BlitzGrid.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Aggregate(BlitzPairs.None, (all, b) => all | (BlitzPairs)b.Tag),
+        },
+        Skill = (Skill)SkillBox.SelectedIndex,
+        Pace = Paces[PaceBox.SelectedIndex],
+        Deck = (DeckStyle)DeckBox.SelectedIndex,
+        Back = (DeckBack)BackBox.SelectedIndex,
+        FlashAfter = flash,
+        WaitAfterTrick = WaitBox.IsChecked == true,
+        PlayForcedCards = ForcedBox.IsChecked == true,
+        Names = [.. NameGrid.Children.OfType<TextBox>().Select((b, i) => string.IsNullOrWhiteSpace(b.Text) ? Settings.Names[i] : b.Text.Trim())],
+    };
 }

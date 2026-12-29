@@ -29,7 +29,7 @@ The Rules button in the game explains everything. Rule changes in Settings apply
 - `tools/Sheepshead.Match`: measures how much better Expert plays than Strong, over thousands of hands
 - `tools/Sheepshead.Tune`: tunes the numbers Expert plays by
 
-The game keeps its settings (`settings.json`), results (`history.jsonl`) and recent deals (`deals.json`) in `%APPDATA%\Sheepshead`,
+The game keeps its settings (`settings.json`), named configurations (`configurations.json`), results (`history.jsonl`) and recent deals (`deals.json`) in `%APPDATA%\Sheepshead`,
 and sends nothing anywhere. Set the environment variable `SHEEPSHEAD_DATA` to use another folder.
 
 ## References

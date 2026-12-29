@@ -186,9 +186,9 @@ public static class Heuristics
         return score;
     }
 
-    /// <summary>Points on the table. Only the picker knows the face-down card; everyone else assumes a few points.</summary>
+    /// <summary>Points on the table. Only the picker knows a hidden card; everyone else assumes a few points.</summary>
     private static double VisiblePoints(Hand h, int me, Trick trick) =>
-        trick.Plays.Sum(p => p.FaceDown && me != h.Picker ? 3 : p.Card.Points);
+        trick.Plays.Sum(p => h.Hides(p) && me != h.Picker ? 3 : p.Card.Points);
 
     private static double LeadScore(Hand h, int me, Card c, uint unseen, PlayStyle w)
     {

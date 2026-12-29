@@ -51,6 +51,9 @@ public sealed record RuleSet
     /// <summary>The picker may choose to play without a partner.</summary>
     public bool AllowAlone { get; init; } = true;
 
+    /// <summary>Called ace only: the card that stands in for the called suit is turned up when it is played.</summary>
+    public bool UnderFaceUp { get; init; }
+
     /// <summary>A losing picker and partner pay double.</summary>
     public bool DoubleOnTheBump { get; init; } = true;
 

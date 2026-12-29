@@ -16,7 +16,8 @@ public static class Sampler
         if (picker is null) capacity[BlindPile] = 2;
         else if (!iPicked) capacity[BuriedPile] = actual.Buried.Count;
         var underPlayed = actual.Under is { } u && !actual.Hands[picker!.Value].Contains(u);
-        if (underPlayed && !iPicked) capacity[UnderPlayed] = 1;
+        var underHidden = underPlayed && !iPicked && !actual.Rules.UnderFaceUp;
+        if (underHidden) capacity[UnderPlayed] = 1;
 
         var known = actual.SeenMask;
         foreach (var c in actual.Hands[me]) known |= c.Bit;
@@ -41,14 +42,14 @@ public static class Sampler
         {
             h.Buried.Clear();
             h.Buried.AddRange(piles[BuriedPile]);
-            if (underPlayed)
+            if (underHidden)
             {
                 h.Under = piles[UnderPlayed][0];
                 foreach (var t in h.Tricks)
                     for (var i = 0; i < t.Plays.Count; i++)
                         if (t.Plays[i].FaceDown) t.Plays[i] = t.Plays[i] with { Card = h.Under.Value };
             }
-            else if (actual.Under is not null) h.Under = piles[picker.Value].MinBy(c => c.Power);
+            else if (actual.Under is not null && !underPlayed) h.Under = piles[picker.Value].MinBy(c => c.Power);
         }
         h.FindPartner();
         return h;

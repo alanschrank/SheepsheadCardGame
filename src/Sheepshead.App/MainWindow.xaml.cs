@@ -251,7 +251,7 @@ public partial class MainWindow : Window
     private async Task AfterTrick(CancellationToken token)
     {
         if (settings.WaitAfterTrick && hand!.Phase != Phase.Done)
-            await Ask($"{PlayerName(hand.TrickWinners[^1])} took {hand.Tricks[^1].Plays.Where(p => !p.FaceDown).Sum(p => p.Card.Points)} points.", [new(Slot.Continue, "Continue", true)], [], token);
+            await Ask($"{PlayerName(hand.TrickWinners[^1])} took {hand.Tricks[^1].Plays.Where(p => !hand.Hides(p)).Sum(p => p.Card.Points)} points.", [new(Slot.Continue, "Continue", true)], [], token);
         else await Task.Delay(settings.Pace + 700, token);
         clearedTricks = hand!.TrickWinners.Count;
         Draw();
@@ -345,7 +345,7 @@ public partial class MainWindow : Window
             Card? under = null;
             if (needsUnder)
             {
-                var pick = await Ask($"Choose the card to play face down when {partner.Suit.ToString().ToLowerInvariant()} are led. It cannot win.", [new(Slot.Back, "Back", "back")], next.Hands[Me], token);
+                var pick = await Ask($"Choose the card to play {(next.Rules.UnderFaceUp ? "" : "face down ")}when {partner.Suit.ToString().ToLowerInvariant()} are led. It cannot win.", [new(Slot.Back, "Back", "back")], next.Hands[Me], token);
                 if (pick is not Card u) continue;
                 under = u;
             }
@@ -444,6 +444,7 @@ public partial class MainWindow : Window
 
     private int clearedTricks;
     private static readonly Point[] SeatSpots = [new(0, 0), new(0, 228), new(150, 6), new(630, 6), new(780, 228)];
+    private static readonly Point[] UnderSpots = [new(616, 414), new(222, 262), new(372, 30), new(570, 30), new(720, 262)];
     private static readonly Point[] TrickSpots = [new(458, 296), new(306, 252), new(396, 126), new(520, 126), new(610, 252)];
 
     private void Draw()
@@ -468,7 +469,8 @@ public partial class MainWindow : Window
         Place(new TextBlock { Text = prompt, FontSize = 17, Width = 1000, TextAlignment = TextAlignment.Center }, 0, 490);
         DrawButtons(h);
 
-        var cards = Card.Sort(h.Hands[Me]).ToList();
+        DrawUnder(h);
+        var cards = HandRow(h);
         var left = 500 - (cards.Count * 92 - 8) / 2.0;
         for (var i = 0; i < cards.Count; i++)
         {
@@ -477,8 +479,32 @@ public partial class MainWindow : Window
             var view = new CardView(c, can, choice is not null && clickable.Count > 0 && !can, hinted.Contains(c) || selected.Contains(c));
             if (can) view.Click += (_, _) => choice?.TrySetResult(c);
             Place(view, left + i * 92, selected.Contains(c) ? 520 : 534);
-            if (c == h.Under) Place(new TextBlock { Text = "face down", FontSize = 11, Foreground = Res("Brass"), Width = 84, TextAlignment = TextAlignment.Center }, left + i * 92, 517);
         }
+    }
+
+    /// <summary>The picker's face-down card, while it waits on the table to stand in for the called suit.</summary>
+    private static Card? WaitingUnder(Hand h) => h.Picker is { } p && h.Under is { } u && h.Hands[p].Contains(u) ? u : null;
+
+    /// <summary>The person's own cards, without one that lies face down on the table.</summary>
+    private static List<Card> HandRow(Hand h)
+    {
+        var under = h.Picker == Me ? WaitingUnder(h) : null;
+        return [.. Card.Sort(h.Hands[Me]).Where(c => c != under)];
+    }
+
+    /// <summary>Lays the face-down card beside the picker. Only the person's own is named, and can be played from there.</summary>
+    private void DrawUnder(Hand h)
+    {
+        if (WaitingUnder(h) is not { } under) return;
+        var seat = h.Picker!.Value;
+        var spot = UnderSpots[seat];
+        var can = seat == Me && clickable.Contains(under);
+        var view = new CardView(null, can, marked: seat == Me && hinted.Contains(under), scale: 0.6);
+        if (can) view.Click += (_, _) => choice?.TrySetResult(under);
+        Place(view, spot.X, spot.Y);
+        if (seat != Me) return;
+        System.Windows.Automation.AutomationProperties.SetName(view, $"Your face-down card, {under.Name}");
+        Place(new TextBlock { Text = $"Your face-down\ncard: {under}", FontSize = 13, Foreground = Res("Brass") }, spot.X + 58, spot.Y + 18);
     }
 
     /// <summary>The buttons the rules of this hand can ever need, all the same size, in one row or two.</summary>
@@ -595,7 +621,8 @@ public partial class MainWindow : Window
         if (seat != Me)
         {
             var fan = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0), Height = 54 };
-            for (var i = 0; i < h.Hands[seat].Count; i++)
+            var held = h.Hands[seat].Count - (seat == h.Picker && WaitingUnder(h) is not null ? 1 : 0);
+            for (var i = 0; i < held; i++)
                 fan.Children.Add(new CardView(null, scale: 0.45) { Margin = new Thickness(i == 0 ? 0 : -20, 0, 0, 0) });
             panel.Children.Add(fan);
         }
@@ -616,7 +643,10 @@ public partial class MainWindow : Window
         for (var i = 0; i < trick.Plays.Count; i++)
         {
             var p = trick.Plays[i];
-            Place(new CardView(p.FaceDown ? null : p.Card, marked: complete && i == best), TrickSpots[p.Seat].X, TrickSpots[p.Seat].Y);
+            // Turned up, it could look like it should win.
+            if (p.FaceDown && !h.Hides(p))
+                Place(new TextBlock { Text = $"counts as {new Card(h.CalledSuit!.Value, Rank.Ace).SuitText}", FontSize = 12.5, Foreground = Res("Brass"), Width = 84, TextAlignment = TextAlignment.Center }, TrickSpots[p.Seat].X, TrickSpots[p.Seat].Y - 19);
+            Place(new CardView(h.Hides(p) ? null : p.Card, marked: complete && i == best), TrickSpots[p.Seat].X, TrickSpots[p.Seat].Y);
         }
     }
 
@@ -655,7 +685,8 @@ public partial class MainWindow : Window
     {
         var n = e.Key is >= Key.D1 and <= Key.D8 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad8 ? e.Key - Key.NumPad1 : -1;
         if (n < 0 || hand is null || Keyboard.Modifiers != ModifierKeys.None) return;
-        var cards = Card.Sort(hand.Hands[Me]).ToList();
+        var cards = HandRow(hand);
+        if (hand.Picker == Me && WaitingUnder(hand) is { } under) cards.Add(under);
         if (n < cards.Count && clickable.Contains(cards[n])) choice?.TrySetResult(cards[n]);
         e.Handled = true;
     }
