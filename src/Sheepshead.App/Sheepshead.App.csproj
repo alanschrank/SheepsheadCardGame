@@ -11,6 +11,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
     <AssemblyName>Sheepshead</AssemblyName>
+    <ApplicationIcon>Sheepshead.ico</ApplicationIcon>
     <Version>0.1.0</Version>
   </PropertyGroup>
 

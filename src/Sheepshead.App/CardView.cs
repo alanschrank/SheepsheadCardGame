@@ -35,6 +35,13 @@ public sealed class CardView : Button
         Content = new Face(card, dimmed, marked, look ?? Look, this);
     }
 
+    /// <summary>The paper and suit colors a card has in the chosen deck.</summary>
+    public static (Brush Paper, Brush Ink) Colors(Card c)
+    {
+        var colors = Face.PaletteFor(Look.Style);
+        return (colors.Paper, colors.Inks[(int)c.Suit]);
+    }
+
     private static readonly ControlTemplate Bare = new(typeof(Button)) { VisualTree = new FrameworkElementFactory(typeof(ContentPresenter)) };
 
     private sealed class Face : FrameworkElement
@@ -62,12 +69,14 @@ public sealed class CardView : Button
         }
 
         /// <summary>Card colors; the inks are for clubs, spades, hearts and diamonds.</summary>
-        private sealed class Palette(string paper, string court, string[] inks)
+        public sealed class Palette(string paper, string court, string[] inks)
         {
             public Brush Paper { get; } = Frozen(paper);
             public Brush Court { get; } = Frozen(court);
             public Brush[] Inks { get; } = [.. inks.Select(Frozen)];
         }
+
+        public static Palette PaletteFor(DeckStyle style) => style switch { DeckStyle.FourColors => Four, DeckStyle.Night => Dark, _ => Light };
 
         private static Brush Frozen(string color)
         {
@@ -105,7 +114,7 @@ public sealed class CardView : Button
 
         private void DrawFront(DrawingContext dc, Rect bounds, Card c)
         {
-            var colors = look.Style switch { DeckStyle.FourColors => Four, DeckStyle.Night => Dark, _ => Light };
+            var colors = PaletteFor(look.Style);
             var ink = colors.Inks[(int)c.Suit];
             dc.DrawRoundedRectangle(colors.Paper, new Pen(look.Style == DeckStyle.Night ? colors.Inks[0] : Edge, 0.7), bounds, 7, 7);
             const double cx = CardWidth / 2, cy = CardHeight / 2;

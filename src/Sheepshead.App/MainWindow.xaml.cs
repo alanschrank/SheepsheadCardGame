@@ -491,6 +491,29 @@ public partial class MainWindow : Window
         Child = new TextBlock { Text = text, FontSize = 12.5, FontWeight = FontWeights.Bold, Foreground = Res("Ink") },
     };
 
+    /// <summary>The picker's badge, with the partner's card shown large in its suit color, as on a small card.</summary>
+    private Border PickerBadge(Hand h)
+    {
+        if (h.DeclaredAlone || h.PartnerCard is not { } c) return Badge(h.DeclaredAlone ? "PICKER, ALONE" : "PICKER", "Brass");
+        var badge = Badge("PICKER", "Brass");
+        var label = (TextBlock)badge.Child;
+        label.VerticalAlignment = VerticalAlignment.Center;
+        badge.Child = null;
+        badge.Padding = new Thickness(7, 2, 2, 2);
+        var (paper, ink) = CardView.Colors(c);
+        var card = new Border
+        {
+            Background = paper, CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(6, 0, 0, 0),
+            Child = new TextBlock
+            {
+                Foreground = ink, FontSize = 20, FontWeight = FontWeights.Bold, LineHeight = 24, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                Inlines = { new Run(c.RankText), new Run(c.SuitText) { FontFamily = new FontFamily("Segoe UI Symbol"), FontSize = 23 } },
+            },
+        };
+        badge.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { label, card } };
+        return badge;
+    }
+
     private void Place(UIElement e, double x, double y)
     {
         Canvas.SetLeft(e, x);
@@ -521,9 +544,9 @@ public partial class MainWindow : Window
         else head.Inlines.Add(new Run(PlayerName(seat)) { FontWeight = FontWeights.SemiBold });
         head.Inlines.Add(new Run($"   {score:+0;−0;0}") { Foreground = Res(score < 0 ? "Muted" : "Brass") });
         var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 19 };
-        if (isPicker) line.Children.Add(Badge(h.DeclaredAlone ? "PICKER, ALONE" : h.PartnerCard is { } c ? $"PICKER, {c}" : "PICKER", "Brass"));
+        if (isPicker) line.Children.Add(PickerBadge(h));
         if (isPartner) line.Children.Add(Badge("PARTNER", "PartnerLine"));
-        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, Foreground = Res(isPicker || isPartner ? "Cream" : "Muted") });
+        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(isPicker || isPartner ? "Cream" : "Muted") });
         var panel = new StackPanel { Children = { head, line } };
         if (seat != Me)
         {
