@@ -66,6 +66,7 @@
             <ComboBox x:Name="SkillBox" Grid.Column="1" AutomationProperties.Name="Computer players">
                 <ComboBoxItem Content="Casual"/>
                 <ComboBoxItem Content="Strong"/>
+                <ComboBoxItem Content="Expert"/>
             </ComboBox>
             <Label Grid.Row="1" Content="_Speed" Target="{Binding ElementName=PaceBox}"/>
             <ComboBox x:Name="PaceBox" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="Speed">

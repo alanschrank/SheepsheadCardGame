@@ -70,6 +70,8 @@ public class FairnessTests
     [InlineData(PartnerMethod.CalledAce, Skill.Strong)]
     [InlineData(PartnerMethod.JackOfDiamonds, Skill.Casual)]
     [InlineData(PartnerMethod.JackOfDiamonds, Skill.Strong)]
+    [InlineData(PartnerMethod.CalledAce, Skill.Expert)]
+    [InlineData(PartnerMethod.JackOfDiamonds, Skill.Expert)]
     public void Computer_players_do_not_use_hidden_cards(PartnerMethod partner, Skill skill)
     {
         var rng = new Random(5);
@@ -88,7 +90,7 @@ public class FairnessTests
         }
         string Decide(Hand h)
         {
-            var ai = new Ai(skill, new Random(77)) { Samples = 8 };
+            var ai = new Ai(skill, new Random(77)) { Samples = 8, Search = new() { Deals = 40 } };
             return h.Phase switch
             {
                 Phase.Picking => ai.ShouldPick(h) + ai.ChoosePickBlitz(h).ToString(),

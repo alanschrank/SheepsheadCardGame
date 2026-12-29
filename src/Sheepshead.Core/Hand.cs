@@ -137,6 +137,21 @@ public sealed class Hand
         Result = Result, SeenMask = SeenMask,
     };
 
+    /// <summary>This hand as it was before the first card was played.</summary>
+    internal Hand Replay()
+    {
+        var h = Clone();
+        foreach (var p in Tricks.SelectMany(t => t.Plays)) h.Hands[p.Seat].Add(p.Card);
+        h.Tricks.Clear();
+        h.TrickWinners.Clear();
+        h.SeenMask = 0;
+        h.CalledSuitLed = false;
+        // A partner who recracked or blitzed was known from the start.
+        h.PartnerRevealed = PartnerSeat is { } p1 && (Cracks.Contains(p1) || Blitzes[p1] != BlitzPairs.None);
+        h.StartPlay();
+        return h;
+    }
+
     // ---- Picking ----
 
     public void Pass()

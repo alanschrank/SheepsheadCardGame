@@ -183,8 +183,11 @@ public partial class MainWindow : Window
             else
             {
                 // No pause while others consider cracking: it would show who is asked, and so who the partner is.
-                var pause = hand.Phase == Phase.Cracking ? Task.CompletedTask : Task.Delay(settings.Pace, token);
-                var next = await Decide(hand, settings.Skill);
+                // For the same reason an expert's thinking stays within the pause: a quick answer would show that only one card was allowed.
+                var expert = settings.Skill == Skill.Expert;
+                var length = expert ? Math.Max(settings.Pace, 250) : settings.Pace;
+                var pause = hand.Phase == Phase.Cracking ? Task.CompletedTask : Task.Delay(length, token);
+                var next = await Decide(hand, expert ? Expert(length * 0.8) : new Ai(settings.Skill, Random.Shared));
                 await pause;
                 token.ThrowIfCancellationRequested(); // a new game may have replaced the hand
                 hand = next;
@@ -227,11 +230,17 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Lets a computer player act on a copy, off the UI thread, and returns the copy.</summary>
-    private static Task<Hand> Decide(Hand hand, Skill skill)
+    private static Task<Hand> Decide(Hand hand, Ai ai)
     {
         var copy = hand.Clone();
-        return Task.Run(() => { new Ai(skill, Random.Shared).Act(copy); return copy; });
+        return Task.Run(() => { ai.Act(copy); return copy; });
     }
+
+    /// <summary>An expert player that decides within a time. It leaves half of the processor for everything else.</summary>
+    private static Ai Expert(double milliseconds) => new(Skill.Expert, Random.Shared)
+    {
+        Search = new SearchOptions { Think = TimeSpan.FromMilliseconds(milliseconds), Deals = 4000, Threads = Math.Max(1, Environment.ProcessorCount / 2) },
+    };
 
     private async Task AfterTrick(CancellationToken token)
     {
@@ -589,7 +598,7 @@ public partial class MainWindow : Window
         if (hand is not { } h || h.Turn != Me || choice is not { } asked) return;
         HintButton.IsEnabled = false;
         var copy = h.Clone();
-        var ai = new Ai(Skill.Strong, Random.Shared) { Samples = 150 };
+        var ai = settings.Skill == Skill.Expert ? Expert(1000) : new Ai(Skill.Strong, Random.Shared) { Samples = 150 };
         object advice = await Task.Run<object>(() => copy.Phase switch
         {
             Phase.Picking => (ai.ShouldPick(copy), ai.ChoosePickBlitz(copy)),

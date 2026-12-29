@@ -4,7 +4,7 @@ Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) f
 
 - Partner by **called ace** or **jack of diamonds**
 - Optional rules: leaster, doubler, redeal or forced pick when everyone passes, calling up, going alone, double on the bump, cracking and blitzing
-- Two strengths of computer players, and hints
+- Three strengths of computer players, and hints
 - Results and statistics for every player, kept between sessions
 - Replay: play any of your recent hands again without counting it
 - Four card designs, in a window that scales
@@ -26,6 +26,8 @@ The Rules button in the game explains everything. Rule changes in Settings apply
 - `src/Sheepshead.Core`: cards, rules, scoring and computer players, without any interface code
 - `src/Sheepshead.App`: the window (WPF)
 - `tests/Sheepshead.Tests`: checks of the rules and the computer players
+- `tools/Sheepshead.Match`: measures how much better Expert plays than Strong, over thousands of hands
+- `tools/Sheepshead.Tune`: tunes the numbers Expert plays by
 
 The game keeps its settings (`settings.json`), results (`history.jsonl`) and recent deals (`deals.json`) in `%APPDATA%\Sheepshead`,
 and sends nothing anywhere. Set the environment variable `SHEEPSHEAD_DATA` to use another folder.

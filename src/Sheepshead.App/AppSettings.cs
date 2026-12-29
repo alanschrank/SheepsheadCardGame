@@ -38,7 +38,7 @@ public sealed record AppSettings
         try
         {
             var s = JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(FilePath), Json);
-            return s is { Rules: not null, Names: { Length: Hand.Players } names } && names.All(n => !string.IsNullOrWhiteSpace(n)) ? s with { Pace = Math.Clamp(s.Pace, 0, 5000), FlashAfter = Math.Clamp(s.FlashAfter, 0, MaxFlashAfter), KeepDeals = Math.Clamp(s.KeepDeals, 0, MaxKeepDeals) } : new();
+            return s is { Rules: not null, Names: { Length: Hand.Players } names } && names.All(n => !string.IsNullOrWhiteSpace(n)) ? s with { Pace = Math.Clamp(s.Pace, 0, 5000), Skill = Enum.IsDefined(s.Skill) ? s.Skill : Skill.Strong, FlashAfter = Math.Clamp(s.FlashAfter, 0, MaxFlashAfter), KeepDeals = Math.Clamp(s.KeepDeals, 0, MaxKeepDeals) } : new();
         }
         catch (Exception e) when (e is IOException or JsonException or UnauthorizedAccessException) { return new(); }
     }

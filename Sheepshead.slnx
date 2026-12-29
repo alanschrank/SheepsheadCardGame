@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/tools/">
+    <Project Path="tools/Sheepshead.Match/Sheepshead.Match.csproj" />
+    <Project Path="tools/Sheepshead.Tune/Sheepshead.Tune.csproj" />
+  </Folder>
   <Project Path="src/Sheepshead.App/Sheepshead.App.csproj" />
   <Project Path="src/Sheepshead.Core/Sheepshead.Core.csproj" />
   <Project Path="tests/Sheepshead.Tests/Sheepshead.Tests.csproj" />

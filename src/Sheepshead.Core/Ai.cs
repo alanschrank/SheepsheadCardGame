@@ -1,15 +1,20 @@
 namespace Sheepshead.Core;
 
-public enum Skill { Casual, Strong }
+public enum Skill { Casual, Strong, Expert }
 
 public sealed record BuryPlan(Card A, Card B, CallOption Call);
 
 public sealed record CrackPlan(bool Crack, BlitzPairs Blitz);
 
-/// <summary>A computer player. Casual uses rules of thumb; Strong also plays out random deals that fit what it has seen.</summary>
+/// <summary>A computer player. Casual uses rules of thumb; Strong also plays out random deals that fit what it has seen.
+/// Expert looks at more deals, trusts those that explain the play so far, and works out the last tricks exactly.
+/// Its idea of how the others play was tuned over millions of hands.</summary>
 public sealed class Ai(Skill skill, Random rng)
 {
     public int Samples { get; init; } = 60;
+
+    /// <summary>Used by Expert only.</summary>
+    public SearchOptions Search { get; init; } = new();
 
     public bool ShouldPick(Hand h)
     {
@@ -42,8 +47,9 @@ public sealed class Ai(Skill skill, Random rng)
     {
         var me = h.Turn;
         double total = 0;
-        for (var i = 0; i < Samples; i++) total += PlayOut(Sampler.Sample(h, me, rng), me, false);
-        return total / Samples;
+        var samples = skill == Skill.Expert ? 2 * Samples : Samples;
+        for (var i = 0; i < samples; i++) total += PlayOut(Sampler.Sample(h, me, rng), me, false);
+        return total / samples;
     }
 
     /// <summary>Doubling pays only above these estimates: whoever cracks or recracks is stronger than a sampled hand shows.
@@ -58,6 +64,8 @@ public sealed class Ai(Skill skill, Random rng)
     private double PickValue(Hand h)
     {
         var me = h.Turn;
+        if (skill == Skill.Expert)
+            return Core.Search.Compare(h, 1, (s, _) => Core.Search.Pick(s), Search, rng)[0];
         double total = 0;
         for (var i = 0; i < Samples; i++)
         {
@@ -91,6 +99,11 @@ public sealed class Ai(Skill skill, Random rng)
     /// <summary>Tries every option on the same sampled deals and returns the one that does best on average.</summary>
     private T Best<T>(Hand h, List<T> options, Action<Hand, T> apply)
     {
+        if (skill == Skill.Expert)
+        {
+            var means = Core.Search.Compare(h, options.Count, (s, o) => apply(s, options[o]), Search, rng);
+            return options[Array.IndexOf(means, means.Where(m => !double.IsNaN(m)).Max())];
+        }
         var me = h.Turn;
         var totals = new double[options.Count];
         for (var i = 0; i < Samples; i++)
@@ -111,6 +124,11 @@ public sealed class Ai(Skill skill, Random rng)
     {
         if (h.Phase == Phase.Cracking) h.EndCracking();
         while (h.Phase == Phase.Playing) h.PlayCard(Heuristics.ChoosePlay(h));
+        return Value(h, me, nudge);
+    }
+
+    internal static double Value(Hand h, int me, bool nudge)
+    {
         var r = h.Result!;
         double score = r.Scores[me] / (double)h.Multiplier;
         if (h.IsLeaster || !nudge) return score;
