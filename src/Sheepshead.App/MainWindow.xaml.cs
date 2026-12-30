@@ -38,7 +38,8 @@ public partial class MainWindow : Window
     private enum Slot { PickUp, Pass, Bury, CallClubs, CallSpades, CallHearts, Partner, Alone, Back, Crack, BlackQueens, RedQueens, BlackJacks, RedJacks, Continue, Again }
 
     /// <summary>An answer that can be given now, on the button it uses.</summary>
-    private sealed record Option(Slot Slot, string Text, object Value, bool On = false);
+    /// <param name="Note">What pressing it does, in smaller type below the text.</param>
+    private sealed record Option(Slot Slot, string Text, object Value, string Note = "", bool On = false);
     private HashSet<Card> clickable = [];
     private readonly HashSet<Card> selected = [];
     private readonly HashSet<Card> hinted = [];
@@ -57,6 +58,18 @@ public partial class MainWindow : Window
         Loaded += (_, _) => NewGame();
         Closing += (_, _) => game.Cancel();
         PreviewKeyDown += OnKey;
+        SourceInitialized += (_, _) => DisplayWatch.Start(this, DisplayChanged);
+    }
+
+    private bool displayOff;
+
+    /// <summary>Stops the flashing while the display is off, and draws everything afresh when it is back.</summary>
+    private void DisplayChanged(bool on)
+    {
+        if (on != displayOff) return;
+        displayOff = !on;
+        Draw();
+        if (on) InvalidateVisual();
     }
 
     /// <summary>The table scales by itself; this makes the bars around it keep pace.</summary>
@@ -112,7 +125,7 @@ public partial class MainWindow : Window
                 await PlayHand(replay!.Deal(), false, token);
                 var redeal = hand!.Result!.Redeal;
                 if (!redeal) Say(Summary(hand), true);
-                if ((bool)await Ask(redeal ? "Everyone passed." : "", [new(Slot.Continue, "Back to game", true), new(Slot.Again, "Play again", false)], [], token)) SetReplaying(false);
+                if ((bool)await Ask(redeal ? "Everyone passed." : "", [new(Slot.Continue, "Back to game", true, "leave the replay"), new(Slot.Again, "Play again", false, "same cards")], [], token)) SetReplaying(false);
             }
             if (parked is { } waiting)
             {
@@ -231,7 +244,7 @@ public partial class MainWindow : Window
         if (!flashing || myName is null) return;
         myName.Background = Res("Brass");
         myName.Foreground = Res("Ink");
-        if (!SystemParameters.ClientAreaAnimation) return; // Windows is set to show no animations: stay lit instead
+        if (displayOff || !SystemParameters.ClientAreaAnimation) return; // nobody can see it, or Windows is set to show no animations: stay lit instead
         myName.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.15, TimeSpan.FromMilliseconds(450)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
     }
 
@@ -251,7 +264,7 @@ public partial class MainWindow : Window
     private async Task AfterTrick(CancellationToken token)
     {
         if (settings.WaitAfterTrick && hand!.Phase != Phase.Done)
-            await Ask($"{PlayerName(hand.TrickWinners[^1])} took {hand.Tricks[^1].Plays.Where(p => !hand.Hides(p)).Sum(p => p.Card.Points)} points.", [new(Slot.Continue, "Continue", true)], [], token);
+            await Ask($"{PlayerName(hand.TrickWinners[^1])} took {hand.Tricks[^1].Plays.Where(p => !hand.Hides(p)).Sum(p => p.Card.Points)} points.", [new(Slot.Continue, "Continue", true, "to the next trick")], [], token);
         else await Task.Delay(settings.Pace + 700, token);
         clearedTricks = hand!.TrickWinners.Count;
         Draw();
@@ -263,23 +276,31 @@ public partial class MainWindow : Window
         switch (next.Phase)
         {
             case Phase.Picking:
-                Option[] options = next.MustPick ? [new(Slot.PickUp, "Pick up", true)] : [new(Slot.PickUp, "Pick up", true), new(Slot.Pass, "Pass", false)];
-                var (pick, shown) = await AskWithBlitz(next.MustPick ? "Everyone passed, so the dealer must pick." : "Do you want to pick up the blind?", options, next.AvailableBlitzes(), token);
+                var (pick, shown) = await AskWithBlitz(next.MustPick ? "Everyone passed, so the dealer must pick." : "Do you want to pick up the blind?", blitz =>
+                {
+                    var take = new Option(Slot.PickUp, "Pick up", true, blitz == 0 ? "take the blind" : $"and blitz: ×{next.Multiplier * Doubled(blitz)}");
+                    return next.MustPick ? [take] : [take, new(Slot.Pass, "Don't pick", false, blitz == 0 ? "pass" : "pass, no blitz")];
+                }, next.AvailableBlitzes(), token);
                 if (pick) next.Pick(shown);
                 else next.Pass();
                 break;
             case Phase.Cracking:
                 var word = CrackWord(next.Cracks.Count);
-                // Declining comes first, so that pressing Enter never doubles by accident.
-                Option[] answers = next.CanCrack ? [new(Slot.Pass, "Pass", false), new(Slot.Crack, $"{Capital(word)} ×{next.Multiplier * 2}", true)] : [new(Slot.Continue, "Continue", false)];
                 var question = next.Cracks.Count == 0 ? $"{PlayerName(next.Picker!.Value)} picked. " : $"{PlayerName(next.Cracks[^1])} {CrackWord(next.Cracks.Count - 1)}ed. ";
-                var (crack, pairs) = await AskWithBlitz(question + (next.CanCrack ? $"Do you want to {word}?" : "Do you want to blitz?"), answers, next.AvailableBlitzes(), token);
+                var (crack, pairs) = await AskWithBlitz(question + (next.CanCrack ? $"Do you want to {word}?" : "Do you want to blitz?"), blitz =>
+                {
+                    var counts = next.Multiplier * Doubled(blitz);
+                    // Not cracking still shows the chosen pairs. It comes first, so that pressing Enter never doubles by accident.
+                    var decline = blitz != 0 ? new Option(Slot.Pass, "Only blitz", false, $"hand counts ×{counts}")
+                        : new Option(Slot.Pass, next.CanCrack ? $"Don't {word}" : "Don't blitz", false, $"leave it at ×{counts}");
+                    return next.CanCrack ? [decline, new(Slot.Crack, Capital(word), true, blitz == 0 ? $"hand counts ×{counts * 2}" : $"and blitz: ×{counts * 2}")] : [decline];
+                }, next.AvailableBlitzes(), token);
                 next.Respond(crack, pairs);
                 break;
             case Phase.Burying:
                 while (true)
                 {
-                    var answer = await Ask("Choose two cards to bury. Their points count for you.", [new(Slot.Bury, "Bury", "bury")], next.Hands[Me], token, () => selected.Count == 2);
+                    var answer = await Ask("Choose two cards to bury. Their points count for you.", [new(Slot.Bury, "Bury", "bury", selected.Count switch { 0 => "choose 2 cards", 1 => "choose 1 more", _ => "set these 2 aside" })], next.Hands[Me], token, () => selected.Count == 2);
                     if (answer is Card c) { if (!selected.Remove(c) && selected.Count < 2) selected.Add(c); hinted.Clear(); continue; }
                     if (selected.Count == 2) break;
                 }
@@ -302,16 +323,17 @@ public partial class MainWindow : Window
     private static string CrackWord(int level) => level switch { 0 => "crack", 1 => "recrack", _ => "re-recrack" };
     private static string Capital(string s) => char.ToUpperInvariant(s[0]) + s[1..];
 
-    /// <summary>Asks a yes or no question, with a button to switch each possible blitz on or off.</summary>
-    private async Task<(bool Yes, BlitzPairs Blitz)> AskWithBlitz(string text, Option[] options, BlitzPairs possible, CancellationToken token)
+    /// <summary>How many times the hand's worth is multiplied by showing these pairs.</summary>
+    private static int Doubled(BlitzPairs pairs) => 1 << Blitz.Pairs.Count(p => pairs.HasFlag(p));
+
+    /// <summary>Asks a yes or no question, with a button to switch each possible blitz on or off. The answers may depend on the pairs chosen so far.</summary>
+    private async Task<(bool Yes, BlitzPairs Blitz)> AskWithBlitz(string text, Func<BlitzPairs, Option[]> options, BlitzPairs possible, CancellationToken token)
     {
         var chosen = BlitzPairs.None;
         while (true)
         {
-            var toggles = Blitz.Pairs.Where(p => possible.HasFlag(p)).Select(p => new Option(BlitzSlot(p), (chosen.HasFlag(p) ? "✓ " : "") + BlitzText(p), p, chosen.HasFlag(p)));
-            // Not cracking still shows the chosen pairs, so "Pass" would be wrong then.
-            var shown = options.Select(o => o.Slot == Slot.Pass && chosen != BlitzPairs.None && hand!.Phase == Phase.Cracking ? o with { Text = "Only blitz" } : o);
-            var answer = await Ask(text, shown.Concat(toggles), [], token);
+            var toggles = Blitz.Pairs.Where(p => possible.HasFlag(p)).Select(p => new Option(BlitzSlot(p), (chosen.HasFlag(p) ? "✓ " : "") + BlitzText(p), p, chosen.HasFlag(p) ? "press to remove" : "press to add", chosen.HasFlag(p)));
+            var answer = await Ask(text, options(chosen).Concat(toggles), [], token);
             if (answer is bool yes) return (yes, chosen);
             chosen ^= (BlitzPairs)answer;
         }
@@ -330,14 +352,15 @@ public partial class MainWindow : Window
         hand = next; // show the hand as it is after burying
         var options = next.CallOptions();
         var calledAce = next.Rules.Partner == PartnerMethod.CalledAce;
+        var needsUnder = options.Any(o => o.Under is not null);
         while (true)
         {
             var choices = options.Where(o => !o.Alone).Select(o => o.PartnerCard!.Value).Distinct()
-                .Select(c => calledAce ? new Option(Slot.CallClubs + (int)c.Suit, $"Call {c}", c) : new Option(Slot.Partner, next.Hands[Me].Concat(next.Buried).Contains(c) ? "Say nothing" : $"Partner {c}", c)).ToList();
+                .Select(c => calledAce ? new Option(Slot.CallClubs + (int)c.Suit, $"Call {c}", c, needsUnder ? "then choose a card" : "holder is partner")
+                    : next.Hands[Me].Concat(next.Buried).Contains(c) ? new Option(Slot.Partner, "Say nothing", c, "secretly alone") : new Option(Slot.Partner, $"Partner {c}", c, "holder is partner")).ToList();
             var secretlyAlone = choices.Any(o => o.Text == "Say nothing");
-            if (options.Any(o => o.Alone)) choices.Add(new(Slot.Alone, "Go alone", "alone"));
-            choices.Add(new(Slot.Back, "Back", "back"));
-            var needsUnder = options.Any(o => o.Under is not null);
+            if (options.Any(o => o.Alone)) choices.Add(new(Slot.Alone, "Go alone", "alone", "no partner"));
+            choices.Add(new(Slot.Back, "Back", "back", "change the bury"));
             var answer = await Ask(needsUnder ? "You have no card of a suit you can call. Call an ace, then choose a card to stand in for it." : secretlyAlone ? "You hold the J♦, so you have no partner. The others don't know that unless you say so." : "Who is your partner?", choices, [], token);
             if (answer is "back") { hand = before; Draw(); return false; }
             if (answer is "alone") { next.Call(options.First(o => o.Alone)); return true; }
@@ -345,7 +368,7 @@ public partial class MainWindow : Window
             Card? under = null;
             if (needsUnder)
             {
-                var pick = await Ask($"Choose the card to play {(next.Rules.UnderFaceUp ? "" : "face down ")}when {partner.Suit.ToString().ToLowerInvariant()} are led. It cannot win.", [new(Slot.Back, "Back", "back")], next.Hands[Me], token);
+                var pick = await Ask($"Choose the card to play {(next.Rules.UnderFaceUp ? "" : "face down ")}when {partner.Suit.ToString().ToLowerInvariant()} are led. It cannot win.", [new(Slot.Back, "Back", "back", "change the call")], next.Hands[Me], token);
                 if (pick is not Card u) continue;
                 under = u;
             }
@@ -444,7 +467,7 @@ public partial class MainWindow : Window
 
     private int clearedTricks;
     private static readonly Point[] SeatSpots = [new(0, 0), new(0, 228), new(150, 6), new(630, 6), new(780, 228)];
-    private static readonly Point[] UnderSpots = [new(616, 414), new(222, 262), new(372, 30), new(570, 30), new(720, 262)];
+    private static readonly Point[] UnderSpots = [default, new(222, 262), new(372, 30), new(570, 30), new(720, 262)];
     private static readonly Point[] TrickSpots = [new(458, 296), new(306, 252), new(396, 126), new(520, 126), new(610, 252)];
 
     private void Draw()
@@ -465,11 +488,13 @@ public partial class MainWindow : Window
             for (var i = 0; i < 2; i++) Place(new CardView(null), 412 + i * 92, 190);
 
         // Own name, question, own cards and buttons, down to the bottom edge.
-        Place(new Grid { Width = 1000, Children = { SeatPanel(h, Me) } }, 0, 422);
+        var mine = SeatPanel(h, Me);
+        mine.Measure(new Size(1000, 740));
+        Place(new Grid { Width = 1000, Children = { mine } }, 0, 422);
         Place(new TextBlock { Text = prompt, FontSize = 17, Width = 1000, TextAlignment = TextAlignment.Center }, 0, 490);
         DrawButtons(h);
 
-        DrawUnder(h);
+        DrawUnder(h, 510 + mine.DesiredSize.Width / 2);
         var cards = HandRow(h);
         var left = 500 - (cards.Count * 92 - 8) / 2.0;
         for (var i = 0; i < cards.Count; i++)
@@ -493,11 +518,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Lays the face-down card beside the picker. Only the person's own is named, and can be played from there.</summary>
-    private void DrawUnder(Hand h)
+    private void DrawUnder(Hand h, double besideMe)
     {
         if (WaitingUnder(h) is not { } under) return;
         var seat = h.Picker!.Value;
-        var spot = UnderSpots[seat];
+        var spot = seat == Me ? new Point(besideMe, 414) : UnderSpots[seat];
         var can = seat == Me && clickable.Contains(under);
         var view = new CardView(null, can, marked: seat == Me && hinted.Contains(under), scale: 0.6);
         if (can) view.Click += (_, _) => choice?.TrySetResult(under);
@@ -520,7 +545,7 @@ public partial class MainWindow : Window
         if (replaying) labels[Slot.Again] = "Play again";
         foreach (var o in buttons) labels[o.Slot] = o.Text;
 
-        const double gap = 8, height = 34;
+        const double gap = 8, height = 37;
         Slot[][] rows = labels.Count <= 9 ? [[.. labels.Keys]] : [[.. labels.Keys.Where(s => s < Slot.Crack)], [.. labels.Keys.Where(s => s >= Slot.Crack)]];
         var width = Math.Min(118, (1000 + gap) / rows.Max(r => r.Length) - gap);
         for (var y = 0; y < rows.Length; y++)
@@ -533,14 +558,23 @@ public partial class MainWindow : Window
                 var usual = option is not null && option == buttons[0];
                 var b = new Button
                 {
-                    Content = labels[slot], Width = width, Height = height, FontSize = 14, Padding = new Thickness(0), Margin = new Thickness(0),
+                    Content = Caption(labels[slot], option?.Note ?? ""), Width = width, Height = height, FontSize = 14, Padding = new Thickness(0), Margin = new Thickness(0),
                     IsDefault = usual, IsEnabled = option is not null && ButtonsEnabled, Style = (Style)FindResource(usual ? "PrimaryButton" : "ActionButton"),
                 };
+                System.Windows.Automation.AutomationProperties.SetName(b, labels[slot] + (option is { Note: not "" } ? $", {option.Note}" : ""));
                 if (option is { On: true }) (b.BorderBrush, b.Foreground) = (Res("Brass"), Res("Brass"));
                 if (option is not null) b.Click += (_, _) => choice?.TrySetResult(option.Value);
-                Place(b, left + x * (width + gap), 664 + y * (height + 6));
+                Place(b, left + x * (width + gap), 660 + y * (height + 4));
             }
         }
+    }
+
+    /// <summary>A button's text above what pressing it does, made smaller only if it would not fit.</summary>
+    private static Viewbox Caption(string text, string note)
+    {
+        var lines = new StackPanel { Children = { new TextBlock { Text = text, TextAlignment = TextAlignment.Center, LineHeight = 17, LineStackingStrategy = LineStackingStrategy.BlockLineHeight } } };
+        if (note != "") lines.Children.Add(new TextBlock { Text = note, FontSize = 11.5, FontWeight = FontWeights.Normal, TextAlignment = TextAlignment.Center, LineHeight = 14, LineStackingStrategy = LineStackingStrategy.BlockLineHeight });
+        return new Viewbox { Child = lines, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(3, 0, 3, 0) };
     }
 
     /// <summary>Whether this seat may be shown as the partner: once it is known, or to the partner themselves.</summary>
@@ -598,7 +632,7 @@ public partial class MainWindow : Window
         var isPicker = seat == h.Picker;
         var isPartner = ShowsPartner(h, seat);
         for (var i = 0; i < h.Cracks.Count; i++) if (h.Cracks[i] == seat) tags.Add(CrackWord(i));
-        if (h.Blitzes[seat] != 0) tags.Add("blitz");
+        if (h.Blitzes[seat] != 0) tags.Add("blitz " + Blitz.Name(h.Blitzes[seat]));
         var tricks = h.TrickWinners.Count(w => w == seat);
         if (tricks > 0) tags.Add(tricks == 1 ? "1 trick" : $"{tricks} tricks");
 
@@ -616,7 +650,7 @@ public partial class MainWindow : Window
         var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 19 };
         if (isPicker) line.Children.Add(PickerBadge(h));
         if (isPartner) line.Children.Add(Badge("PARTNER", "PartnerLine"));
-        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(isPicker || isPartner ? "Cream" : "Muted") });
+        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(isPicker || isPartner ? "Cream" : "Muted") });
         var panel = new StackPanel { Children = { head, line } };
         if (seat != Me)
         {
@@ -630,7 +664,8 @@ public partial class MainWindow : Window
         var active = h.Phase != Phase.Done && (h.Phase != Phase.Cracking || seat == Me && choice is not null) && h.Turn == seat && h.TrickWinners.Count <= clearedTricks;
         return new Border
         {
-            Child = panel, Width = 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
+            // The person's own panel has room beside it but not below it, so it grows sideways.
+            Child = panel, MinWidth = 212, MaxWidth = seat == Me ? 460 : 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(2), BorderBrush = active ? Brushes.White : isPicker ? Res("Brass") : isPartner ? Res("PartnerLine") : Brushes.Transparent,
             Background = Res(isPicker ? "PickerFill" : isPartner ? "PartnerFill" : "FeltDark"),
             HorizontalAlignment = HorizontalAlignment.Center,
