@@ -561,13 +561,15 @@ public partial class MainWindow : Window
 
     private Grid ButtonRow(IReadOnlyList<(string Text, Option? Option)> items, double width = 1000)
     {
+        // Buttons that show cards are taller, and so are the others beside them.
+        var height = items.Any(i => CardInText().IsMatch(i.Text)) ? 54 : ButtonHeight;
         var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
         foreach (var (text, option) in items)
         {
             var usual = option is not null && option == buttons[0] && option.Value is not Back;
             var b = new Button
             {
-                Content = Caption(text, option?.Note ?? ""), Width = 136, Height = ButtonHeight, FontSize = 14, Padding = new Thickness(0), Margin = new Thickness(ButtonGap / 2, 2, ButtonGap / 2, 2),
+                Content = Caption(text, option?.Note ?? ""), MinWidth = 136, Height = height, FontSize = 14, Padding = new Thickness(0), Margin = new Thickness(ButtonGap / 2, 2, ButtonGap / 2, 2),
                 IsDefault = usual, IsCancel = option?.Value is Back, IsEnabled = option is not null && ButtonsEnabled, Style = (Style)FindResource(usual ? "PrimaryButton" : "ActionButton"),
             };
             System.Windows.Automation.AutomationProperties.SetName(b, text + (option is { Note: not "" } ? $", {option.Note}" : ""));
@@ -580,9 +582,34 @@ public partial class MainWindow : Window
     /// <summary>A button's text above what pressing it does, made smaller only if it would not fit.</summary>
     private static Viewbox Caption(string text, string note)
     {
-        var lines = new StackPanel { Children = { new TextBlock { Text = text, TextAlignment = TextAlignment.Center, LineHeight = 17, LineStackingStrategy = LineStackingStrategy.BlockLineHeight } } };
+        var top = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center };
+        foreach (var part in CardInText().Split(text))
+        {
+            if (part.Trim() == "") continue;
+            if (CardInText().IsMatch(part)) top.Children.Add(SmallCard(Card.Deck.First(c => c.ToString() == part)));
+            else top.Children.Add(new TextBlock { Text = part.Trim(), VerticalAlignment = VerticalAlignment.Center, LineHeight = 17, LineStackingStrategy = LineStackingStrategy.BlockLineHeight });
+        }
+        var lines = new StackPanel { Children = { top } };
         if (note != "") lines.Children.Add(new TextBlock { Text = note, FontSize = 11.5, FontWeight = FontWeights.Normal, TextAlignment = TextAlignment.Center, LineHeight = 14, LineStackingStrategy = LineStackingStrategy.BlockLineHeight });
         return new Viewbox { Child = lines, StretchDirection = StretchDirection.DownOnly, Margin = new Thickness(3, 0, 3, 0) };
+    }
+
+    [System.Text.RegularExpressions.GeneratedRegex("((?:10|[7-9JQKA])[♣♠♥♦])")]
+    private static partial System.Text.RegularExpressions.Regex CardInText();
+
+    /// <summary>A card's rank and suit, large and in its color, as on a small card.</summary>
+    private static Border SmallCard(Card c)
+    {
+        var (paper, ink) = CardView.Colors(c);
+        return new Border
+        {
+            Background = paper, CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(6, 0, 0, 0),
+            Child = new TextBlock
+            {
+                Foreground = ink, FontSize = 20, FontWeight = FontWeights.Bold, LineHeight = 24, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
+                Inlines = { new Run(c.RankText), new Run(c.SuitText) { FontFamily = new FontFamily("Segoe UI Symbol"), FontSize = 23 } },
+            },
+        };
     }
 
     /// <summary>Whether this seat may be shown as the partner: once it is known, or to the partner themselves.</summary>
@@ -612,17 +639,7 @@ public partial class MainWindow : Window
         label.VerticalAlignment = VerticalAlignment.Center;
         badge.Child = null;
         badge.Padding = new Thickness(7, 2, 2, 2);
-        var (paper, ink) = CardView.Colors(c);
-        var card = new Border
-        {
-            Background = paper, CornerRadius = new CornerRadius(3), Padding = new Thickness(5, 0, 5, 0), Margin = new Thickness(6, 0, 0, 0),
-            Child = new TextBlock
-            {
-                Foreground = ink, FontSize = 20, FontWeight = FontWeights.Bold, LineHeight = 24, LineStackingStrategy = LineStackingStrategy.BlockLineHeight,
-                Inlines = { new Run(c.RankText), new Run(c.SuitText) { FontFamily = new FontFamily("Segoe UI Symbol"), FontSize = 23 } },
-            },
-        };
-        badge.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { label, card } };
+        badge.Child = new StackPanel { Orientation = Orientation.Horizontal, Children = { label, SmallCard(c) } };
         return badge;
     }
 
