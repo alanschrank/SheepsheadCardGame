@@ -39,6 +39,9 @@ public sealed class Ai(Skill skill, Random rng)
         return (skill == Skill.Casual ? Heuristics.ShouldDouble(h) : PickValue(h) > 1) ? pairs : BlitzPairs.None;
     }
 
+    /// <summary>What to show while passing, where the rules allow it.</summary>
+    public static BlitzPairs ChoosePassBlitz(Hand h) => h.CanBlitzWhenPassing && Heuristics.ShouldBlitzWhenPassing(h) ? h.AvailableBlitzes() : BlitzPairs.None;
+
     /// <summary>Whether to crack, recrack or re-recrack, and what to blitz along with it.</summary>
     public CrackPlan ChooseCrack(Hand h)
     {
@@ -146,7 +149,7 @@ public sealed class Ai(Skill skill, Random rng)
         switch (h.Phase)
         {
             case Phase.Picking when ShouldPick(h): h.Pick(ChoosePickBlitz(h)); break;
-            case Phase.Picking: h.Pass(); break;
+            case Phase.Picking: h.Pass(ChoosePassBlitz(h)); break;
             case Phase.Burying:
                 var plan = ChooseBury(h);
                 h.Bury(plan.A, plan.B);

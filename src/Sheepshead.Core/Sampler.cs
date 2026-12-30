@@ -68,11 +68,11 @@ public static class Sampler
                 // Not following shows a void, and so does the face-down card. Whoever holds the called card must play it.
                 if (p.FaceDown || h.GroupOf(p) != led || (led == h.CalledSuit && card == h.PartnerCard)) owners &= ~(1 << p.Seat);
         }
-        if (h.Picker is not { } picker) return owners;
-        var pickerOwns = 1 << picker | 1 << BuriedPile | 1 << UnderPlayed;
+        var pickerOwns = h.Picker is { } p0 ? 1 << p0 | 1 << BuriedPile | 1 << UnderPlayed : 0;
         if (Blitz.PairOf(card) is var pair and not BlitzPairs.None)
             for (var s = 0; s < Hand.Players; s++)
-                if (h.Blitzes[s].HasFlag(pair)) owners &= s == picker ? pickerOwns : 1 << s;
+                if (h.Blitzes[s].HasFlag(pair)) owners &= s == h.Picker ? pickerOwns : 1 << s;
+        if (h.Picker is not { } picker) return owners;
         if (h.PartnerCard is not { } partner) return owners;
 
         if (card == partner)

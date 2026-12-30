@@ -66,6 +66,9 @@ public sealed class Hand
     public int? PartnerSeat { get; internal set; }
 
     public bool PartnerRevealed { get; private set; }
+
+    /// <summary>Whether the partner was known before the first card was played.</summary>
+    private bool revealedAtStart;
     public bool DeclaredAlone { get; private set; }
 
     /// <summary>The picker's face-down card standing in for the called suit.</summary>
@@ -132,7 +135,7 @@ public sealed class Hand
         Blind = [.. Blind], Buried = [.. Buried],
         Phase = Phase, Turn = Turn, PassCount = PassCount, Picker = Picker, IsLeaster = IsLeaster,
         PartnerCard = PartnerCard, PartnerSeat = PartnerSeat, PartnerRevealed = PartnerRevealed,
-        DeclaredAlone = DeclaredAlone, Under = Under, CalledSuitLed = CalledSuitLed,
+        revealedAtStart = revealedAtStart, DeclaredAlone = DeclaredAlone, Under = Under, CalledSuitLed = CalledSuitLed,
         Tricks = [.. Tricks.Select(t => t.Clone())], TrickWinners = [.. TrickWinners],
         Cracks = [.. Cracks], Blitzes = [.. Blitzes], KnownOpponents = KnownOpponents, declined = declined,
         Result = Result, SeenMask = SeenMask,
@@ -147,18 +150,23 @@ public sealed class Hand
         h.TrickWinners.Clear();
         h.SeenMask = 0;
         h.CalledSuitLed = false;
-        // A partner who recracked or blitzed was known from the start.
-        h.PartnerRevealed = PartnerSeat is { } p1 && (Cracks.Contains(p1) || Blitzes[p1] != BlitzPairs.None);
+        h.PartnerRevealed = revealedAtStart;
         h.StartPlay();
         return h;
     }
 
     // ---- Picking ----
 
-    public void Pass()
+    /// <summary>Whether the seat whose turn it is may show a pair while passing.</summary>
+    public bool CanBlitzWhenPassing => Phase == Phase.Picking && Rules.BlitzWhenPassing && !MustPick && AvailableBlitzes() != BlitzPairs.None;
+
+    /// <summary>Leaves the blind to the next player, with a blitz if the rules allow that. A hand that nobody picks and that is dealt again loses it.</summary>
+    public void Pass(BlitzPairs blitz = BlitzPairs.None)
     {
         Require(Phase.Picking);
         if (MustPick) throw new InvalidOperationException("The dealer must pick.");
+        if (blitz != BlitzPairs.None && (!Rules.BlitzWhenPassing || (blitz & ~AvailableBlitzes()) != 0)) throw new InvalidOperationException("That blitz is not possible.");
+        Blitzes[Turn] = blitz;
         PassCount++;
         if (PassCount < Players) { Turn = (Turn + 1) % Players; return; }
         if (Rules.NoPick == NoPickRule.Leaster)
@@ -234,6 +242,8 @@ public sealed class Hand
         Under = option.Under;
         DeclaredAlone = option.Alone;
         FindPartner();
+        // Everyone saw the partner card if its holder blitzed with it while passing.
+        if (PartnerSeat is { } p && Blitzes[p].HasFlag(Blitz.PairOf(PartnerCard!.Value)) && Blitz.PairOf(PartnerCard.Value) != BlitzPairs.None) PartnerRevealed = true;
         Phase = Phase.Cracking;
         NextOffer();
     }
@@ -304,6 +314,7 @@ public sealed class Hand
     private void StartPlay()
     {
         Phase = Phase.Playing;
+        revealedAtStart = PartnerRevealed;
         Turn = (Dealer + 1) % Players;
     }
 

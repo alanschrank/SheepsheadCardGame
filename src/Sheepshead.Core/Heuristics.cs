@@ -39,6 +39,12 @@ public static class Heuristics
     public static bool ShouldDouble(Hand h) =>
         PickStrength(h.Hands[h.Turn]) >= (h.Phase == Phase.Picking ? 9.5 : h.Turn == h.Picker ? h.DeclaredAlone ? 16 : 13.5 : h.Cracks.Count switch { 0 => 10, 1 => 9.5, _ => 11 });
 
+    /// <summary>Whether a hand not good enough to pick is still worth doubling.</summary>
+    /// <remarks>In 200,000 simulated hands this lost with a called ace at any strength, and gained with the jack of diamonds only
+    /// for strong hands and with double losses for the picker.</remarks>
+    public static bool ShouldBlitzWhenPassing(Hand h) =>
+        h.Rules is { Partner: PartnerMethod.JackOfDiamonds, DoubleOnTheBump: true } && PickStrength(h.Hands[h.Turn]) >= 8.5;
+
     /// <summary>All buries with their calls, best first.</summary>
     public static List<(Card A, Card B, CallOption Call, double Score)> RankBuries(Hand h)
     {

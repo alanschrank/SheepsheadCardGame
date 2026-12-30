@@ -29,7 +29,7 @@
             </DockPanel>
         </Border>
         <Viewbox Margin="8">
-            <Canvas x:Name="TableTop" Width="1000" Height="740"/>
+            <Canvas x:Name="TableTop" Width="1000" Height="704"/>
         </Viewbox>
     </DockPanel>
 </Window>

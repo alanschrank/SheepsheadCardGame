@@ -59,6 +59,7 @@ public partial class SettingsWindow : Window
         BumpBox.IsChecked = s.Rules.DoubleOnTheBump;
         CrackBox.SelectedIndex = (int)s.Rules.Crack;
         foreach (var box in BlitzGrid.Children.OfType<CheckBox>()) box.IsChecked = s.Rules.Blitz.HasFlag((BlitzPairs)box.Tag);
+        PassBlitzBox.IsChecked = s.Rules.BlitzWhenPassing;
         SkillBox.SelectedIndex = (int)s.Skill;
         PaceBox.SelectedIndex = Array.IndexOf(Paces, Paces.MinBy(p => Math.Abs(p - s.Pace)));
         DeckBox.SelectedIndex = (int)s.Deck;
@@ -85,6 +86,7 @@ public partial class SettingsWindow : Window
     {
         if (filling) return;
         filling = true;
+        PassBlitzBox.IsEnabled = BlitzGrid.Children.OfType<CheckBox>().Any(b => b.IsChecked == true);
         var match = int.TryParse(FlashBox.Text, out var flash) ? configurations.Matching(Read(flash)) : null;
         ConfigBox.SelectedItem = match;
         if (match is not null) lastName = match.Name;
@@ -183,6 +185,7 @@ public partial class SettingsWindow : Window
             CallUp = CallUpBox.IsChecked == true, UnderFaceUp = UnderBox.IsChecked == true, AllowAlone = AloneBox.IsChecked == true, DoubleOnTheBump = BumpBox.IsChecked == true,
             Crack = (CrackRule)CrackBox.SelectedIndex,
             Blitz = BlitzGrid.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Aggregate(BlitzPairs.None, (all, b) => all | (BlitzPairs)b.Tag),
+            BlitzWhenPassing = PassBlitzBox.IsChecked == true,
         },
         Skill = (Skill)SkillBox.SelectedIndex,
         Pace = Paces[PaceBox.SelectedIndex],

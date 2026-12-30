@@ -63,6 +63,7 @@
         </Grid>
         <TextBlock Text="Blitzing (each pair doubles the hand)" Margin="0,8,0,2"/>
         <UniformGrid x:Name="BlitzGrid" Rows="1"/>
+        <CheckBox x:Name="PassBlitzBox" Content="Players may also blitz while passing on the blind"/>
 
         <TextBlock Style="{StaticResource Head}" Text="Names (you first, then clockwise)" Margin="0,16,0,6"/>
         <UniformGrid x:Name="NameGrid" Rows="1"/>

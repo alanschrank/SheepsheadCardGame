@@ -78,13 +78,13 @@ public sealed class RulesWindow : InfoWindow
         Paragraph("Each opponent wins or loses that amount, the partner the same, and the picker twice as much, or four times as much when alone. Going alone, one against four, is offered after burying.");
         Heading("Cracking and blitzing (optional)");
         Paragraph("After the call, an opponent may crack to double the hand. The picker or the partner may then recrack, and any opponent may re-recrack. Each doubles the hand again. In the settings you choose whether a player who passed may make the first crack. A partner who recracks gives themselves away.");
-        Paragraph("Blitzing shows a pair of black or red queens or jacks, and each pair doubles the hand. The picker blitzes when picking, before seeing the blind. Others blitz on their turn to crack, with or without cracking; the picker's side gets that turn only after a crack.");
+        Paragraph("Blitzing shows a pair of black or red queens or jacks, and each pair doubles the hand. The picker blitzes when picking, before seeing the blind. A player who passes can blitz then only if the settings allow it; that does not tell which side they will be on, and it is lost if the hand is dealt again. Others blitz on their turn to crack, with or without cracking. The picker's side gets that turn only after a crack, and a player who passed only if the settings let them make the first crack, or after a recrack.");
         Heading("When everyone passes");
         Paragraph("In a leaster everyone plays alone and the fewest points win, but only for a player who took a trick. The last trick also takes the blind. The winner collects 1 from each other player.");
         Heading("Playing a hand again");
         Paragraph("Replay shows your last hands as they were dealt. Play one again to try something else: it never changes the scores or the history, and the hand you were in the middle of waits for you.");
         Heading("Keys");
-        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Alt+H gives a hint. Make the window larger to enlarge everything; Settings has other card designs.");
+        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Esc goes back from a pop-up, Alt+H gives a hint. Make the window larger to enlarge everything; Settings has other card designs.");
         Heading("About");
         Paragraph("Sheepshead, copyright (c) 2026 Alan Schrank. Free software under the MIT License, without warranty. Made with .NET and WPF. For more on the game and its variants, see \u201cSheepshead (card game)\u201d on Wikipedia, and pagat.com.");
     }

@@ -170,7 +170,7 @@ public class HandTests
     {
         var h = Hand.Deal(Ace with { NoPick = rule }, 4, new Random(1));
         for (var i = 0; i < 4; i++) h.Pass();
-        if (rule == NoPickRule.DealerMustPick) Assert.Throws<InvalidOperationException>(h.Pass);
+        if (rule == NoPickRule.DealerMustPick) Assert.Throws<InvalidOperationException>(() => h.Pass());
         else h.Pass();
         Assert.Equal(expected, h.Phase);
         Assert.Equal(rule == NoPickRule.Leaster, h.IsLeaster);

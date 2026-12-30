@@ -78,4 +78,45 @@ public class CrackTests
         h.Respond(false, BlitzPairs.RedJacks);
         Assert.Equal((Phase.Playing, 2), (h.Phase, h.Multiplier));
     }
+
+    /// <summary>Dealer is seat 4. Seat 0 holds the black queens and the red jacks.</summary>
+    private static Hand Passing(RuleSet rules) => Hand.FromCards(rules with { Blitz = (BlitzPairs)15 }, 4,
+        [Cs("QC QS JH JD 9S 7D"), Cs("KS 7C 8C 9C 10C KC"), Cs("AS 10S 8S AC 8D 9H"), Cs("QH QD KD 10D AH KH"), Cs("JC JS AD 9D 10H 7S")], Cs("7H 8H"));
+
+    [Fact]
+    public void Blitzing_while_passing_needs_its_rule()
+    {
+        var off = Passing(Rules);
+        Assert.False(new RuleSet().BlitzWhenPassing);
+        Assert.False(off.CanBlitzWhenPassing);
+        Assert.Throws<InvalidOperationException>(() => off.Pass(BlitzPairs.BlackQueens));
+        var h = Passing(Rules with { BlitzWhenPassing = true });
+        Assert.Throws<InvalidOperationException>(() => h.Pass(BlitzPairs.BlackJacks)); // held by seat 4
+        h.Pass(BlitzPairs.BlackQueens);
+        Assert.Equal((1, 2, 0, false), (h.Turn, h.Multiplier, h.KnownOpponents, h.CanBlitzWhenPassing));
+        // Everyone else knows where those queens are, in the picking and in the leaster that follows.
+        for (var n = 0; n < 50; n++) Assert.Contains(C("QC"), Sampler.Sample(h, 1, new Random(n)).Hands[0]);
+        while (h.Phase == Phase.Picking) h.Pass();
+        Assert.True(h.IsLeaster);
+        for (var n = 0; n < 50; n++) Assert.Contains(C("QS"), Sampler.Sample(h, h.Turn == 0 ? 1 : h.Turn, new Random(n)).Hands[0]);
+        while (h.Phase != Phase.Done) h.PlayCard(h.LegalPlays()[0]);
+        Assert.All(h.Result!.Scores, s => Assert.Equal(0, s % 2));
+    }
+
+    [Theory]
+    [InlineData(BlitzPairs.RedJacks, true)]
+    [InlineData(BlitzPairs.BlackQueens, false)]
+    public void A_partner_is_known_only_by_blitzing_with_the_partner_card(BlitzPairs pair, bool known)
+    {
+        var h = Passing(new RuleSet { Partner = PartnerMethod.JackOfDiamonds, BlitzWhenPassing = true });
+        h.Pass(pair);
+        h.Pass();
+        h.Pass();
+        h.Pick();
+        h.Bury(C("7H"), C("8H"));
+        h.Call(new CallOption(C("JD")));
+        while (h.Phase == Phase.Cracking) h.Respond(false);
+        Assert.Equal((0, known), (h.PartnerSeat, h.PartnerRevealed));
+        Assert.Equal(known, h.Replay().PartnerRevealed);
+    }
 }

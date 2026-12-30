@@ -62,4 +62,7 @@ public sealed record RuleSet
 
     /// <summary>Pairs that may be blitzed: by the picker when picking, by others on their turn to crack.</summary>
     public BlitzPairs Blitz { get; init; }
+
+    /// <summary>A player who passes instead of picking may blitz as well. It says nothing about which side they will be on.</summary>
+    public bool BlitzWhenPassing { get; init; }
 }

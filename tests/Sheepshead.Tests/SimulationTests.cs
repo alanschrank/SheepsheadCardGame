@@ -22,7 +22,7 @@ public class RandomGameTests
     [Theory, MemberData(nameof(AllRules))]
     public void Random_games_obey_the_rules(PartnerMethod partner, NoPickRule noPick, bool callUp, bool bump)
     {
-        var rules = new RuleSet { Partner = partner, NoPick = noPick, CallUp = callUp, UnderFaceUp = callUp, DoubleOnTheBump = bump, Crack = callUp ? CrackRule.AnyOpponent : CrackRule.AfterPicker, Blitz = AllBlitzes };
+        var rules = new RuleSet { Partner = partner, NoPick = noPick, CallUp = callUp, UnderFaceUp = callUp, DoubleOnTheBump = bump, Crack = callUp ? CrackRule.AnyOpponent : CrackRule.AfterPicker, Blitz = AllBlitzes, BlitzWhenPassing = bump };
         var rng = new Random(11);
         for (var n = 0; n < 1500; n++)
         {
@@ -30,7 +30,7 @@ public class RandomGameTests
             while (h.Phase != Phase.Done)
                 switch (h.Phase)
                 {
-                    case Phase.Picking: if (h.MustPick || rng.Next(5) == 0) h.Pick(rng.Next(2) == 0 ? h.AvailableBlitzes() : 0); else h.Pass(); break;
+                    case Phase.Picking: if (h.MustPick || rng.Next(5) == 0) h.Pick(rng.Next(2) == 0 ? h.AvailableBlitzes() : 0); else h.Pass(h.CanBlitzWhenPassing && rng.Next(2) == 0 ? h.AvailableBlitzes() : 0); break;
                     case Phase.Burying: var c = h.Hands[h.Turn]; h.Bury(c[0], c[rng.Next(1, 8)]); break;
                     case Phase.Calling: var o = h.CallOptions(); h.Call(o[rng.Next(o.Count)]); break;
                     case Phase.Cracking: h.Respond(h.CanCrack && rng.Next(2) == 0, rng.Next(2) == 0 ? h.AvailableBlitzes() : 0); break;
@@ -78,13 +78,14 @@ public class FairnessTests
         var driver = new Ai(Skill.Casual, rng);
         for (var n = 0; n < (skill == Skill.Casual ? 400 : 25); n++)
         {
-            var h = Hand.Deal(new RuleSet { Partner = partner, CallUp = n % 2 == 0, UnderFaceUp = n % 2 == 0, Crack = CrackRule.AnyOpponent, Blitz = (BlitzPairs)15 }, rng.Next(5), rng);
+            var h = Hand.Deal(new RuleSet { Partner = partner, CallUp = n % 2 == 0, UnderFaceUp = n % 2 == 0, Crack = CrackRule.AnyOpponent, Blitz = (BlitzPairs)15, BlitzWhenPassing = n % 3 != 0 }, rng.Next(5), rng);
             while (h.Phase != Phase.Done)
             {
                 var other = Sampler.Sample(h, h.Turn, rng);
                 Assert.Equal(Decide(h), Decide(other));
                 // Crack at random, so that later levels are covered too.
                 if (h.Phase == Phase.Cracking) h.Respond(h.CanCrack && rng.Next(2) == 0, rng.Next(2) == 0 ? h.AvailableBlitzes() : 0);
+                else if (h.CanBlitzWhenPassing && !Heuristics.ShouldPick(h, h.Turn)) h.Pass(h.AvailableBlitzes());
                 else driver.Act(h);
             }
         }
@@ -93,7 +94,7 @@ public class FairnessTests
             var ai = new Ai(skill, new Random(77)) { Samples = 8, Search = new() { Deals = 40 } };
             return h.Phase switch
             {
-                Phase.Picking => ai.ShouldPick(h) + ai.ChoosePickBlitz(h).ToString(),
+                Phase.Picking => ai.ShouldPick(h) + ai.ChoosePickBlitz(h).ToString() + Ai.ChoosePassBlitz(h),
                 Phase.Cracking => ai.ChooseCrack(h).ToString(),
                 Phase.Burying => ai.ChooseBury(h).ToString(),
                 _ => ai.ChoosePlay(h).ToString(),
