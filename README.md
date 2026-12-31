@@ -2,6 +2,17 @@
 
 Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) for Windows: you against four computer players.
 
+![The table during a hand](docs/screenshot.png)
+
+## Download
+
+1. Get the zip from the [latest release](https://github.com/alanschrank/SheepsheadCardGame/releases/latest), right-click it and choose **Extract All**.
+2. Open the extracted folder and start `Sheepshead.exe`.
+
+You need 64-bit Windows 10 or 11 and nothing else. The program is not digitally signed, so Windows may show "Windows protected your PC". If you trust the download, choose **More info**, then **Run anyway**.
+
+## Features
+
 - Partner by **called ace** or **jack of diamonds**
 - Optional rules: leaster, doubler, redeal or forced pick when everyone passes, calling up, going alone, double on the bump, cracking and blitzing
 - Three levels of computer players, set for each one, and hints
@@ -13,10 +24,6 @@ Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) f
 Not included: three- and four-handed play.
 
 ## Play
-
-You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or later. In the folder with this file:
-
-    dotnet run --project src/Sheepshead.App -c Release
 
 The Rules button in the game explains the rules, the levels and the keys. Rule changes in Settings apply from the next hand.
 
@@ -58,6 +65,9 @@ While replaying a hand, right-click a computer player to change its level for th
 
 ## Develop
 
+You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or later. In the folder with this file, start the game or run the tests:
+
+    dotnet run --project src/Sheepshead.App -c Release
     dotnet test -c Release
 
 - `src/Sheepshead.Core`: cards, rules, scoring and computer players, without any interface code
@@ -65,6 +75,9 @@ While replaying a hand, right-click a computer player to change its level for th
 - `tests/Sheepshead.Tests`: checks of the rules and the computer players
 - `tools/Sheepshead.Match`: measures how much better Expert plays than Strong, over thousands of hands
 - `tools/Sheepshead.Tune`: tunes the numbers Expert plays by
+- `tools/package.ps1`: builds the zip for players, in `artifacts`
+
+To release a version, set it in `src/Sheepshead.App/Sheepshead.App.csproj`, describe it in `docs/releases`, and push a tag such as `v0.9.0`. GitHub then runs the tests, builds the zip and drafts the release, to be checked and published by hand.
 
 The game keeps its settings (`settings.json`), named configurations (`configurations.json`), results (`history.jsonl`) and recent deals (`deals.json`) in `%APPDATA%\Sheepshead`,
 and sends nothing anywhere. Set the environment variable `SHEEPSHEAD_DATA` to use another folder.
