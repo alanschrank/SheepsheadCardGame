@@ -4,9 +4,10 @@ Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) f
 
 - Partner by **called ace** or **jack of diamonds**
 - Optional rules: leaster, doubler, redeal or forced pick when everyone passes, calling up, going alone, double on the bump, cracking and blitzing
-- Three strengths of computer players, and hints
+- Three levels of computer players, set for each one, and hints
+- Named configurations, to switch between sets of house rules and other settings
 - Results and statistics for every player, kept between sessions
-- Replay: play any of your recent hands again without counting it
+- Replay: play any of your recent hands again without counting it, also against players of other levels
 - Four card designs, in a window that scales
 
 Not included: three- and four-handed play.
@@ -17,7 +18,35 @@ You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 
     dotnet run --project src/Sheepshead.App -c Release
 
-The Rules button in the game explains everything. Rule changes in Settings apply from the next hand.
+The Rules button in the game explains the rules, the levels and the keys. Rule changes in Settings apply from the next hand.
+
+### House rules
+
+All of these are in Settings:
+
+| Setting | Choices | At first |
+|---|---|---|
+| Partner | Called ace, or jack of diamonds | Called ace |
+| If everyone passes | Leaster; deal again with the next hand doubled; deal again; dealer must pick | Leaster |
+| Holding the J♦, the picker calls the next jack | On or off (jack of diamonds only) | On |
+| Turn up the picker's face-down card when it is played | On or off (called ace only) | Off |
+| The picker may go alone | On or off | On |
+| Double on the bump | On or off | On |
+| Cracking, with recrack and re-recrack | Off; opponents who had not passed; any opponent | Off |
+| Blitzing | Any of black queens, red queens, black jacks, red jacks | None |
+| Blitzing while passing on the blind | On or off | Off |
+
+### Computer players
+
+Each computer player has a level, shown below its name:
+
+- **Casual** goes by rules of thumb.
+- **Strong** also plays out random deals that fit what it has seen.
+- **Expert** looks at more deals, trusts those that explain the play so far, and works out the last tricks exactly.
+
+None of them can see hidden cards. They were tuned on simulated hands and do not change with the games you play.
+
+While replaying a hand, right-click a computer player to change its level for that replay.
 
 ## Develop
 
