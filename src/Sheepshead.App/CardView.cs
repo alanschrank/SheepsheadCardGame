@@ -22,7 +22,7 @@ public sealed class CardView : Button
     /// <summary>The deck chosen in the settings, used unless a card is given its own look.</summary>
     public static DeckLook Look { get; set; } = new(DeckStyle.Traditional, DeckBack.Red);
 
-    public CardView(Card? card, bool enabled = false, bool dimmed = false, bool marked = false, double scale = 1, DeckLook? look = null)
+    public CardView(Card? card, bool enabled = false, bool dimmed = false, bool marked = false, double scale = 1, DeckLook? look = null, bool outlined = false)
     {
         Card = card;
         Width = CardWidth * scale;
@@ -32,7 +32,7 @@ public sealed class CardView : Button
         AutomationProperties.SetName(this, card?.Name ?? "Face-down card");
         FocusVisualStyle = null;
         Template = Bare;
-        Content = new Face(card, dimmed, marked, look ?? Look, this);
+        Content = new Face(card, dimmed, marked, outlined, look ?? Look, this);
     }
 
     /// <summary>The paper and suit colors a card has in the chosen deck.</summary>
@@ -46,7 +46,7 @@ public sealed class CardView : Button
 
     private sealed class Face : FrameworkElement
     {
-        private static readonly Brush Brass = Frozen("#E3B04B"), Edge = Frozen("#1E2423"), Shade = Frozen("#80102825");
+        private static readonly Brush Brass = Frozen("#E3B04B"), Edge = Frozen("#1E2423"), Shade = Frozen("#80102825"), Outline = Frozen("#4DB8FF");
         private static readonly Typeface Serif = new(new FontFamily("Cambria"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         private static readonly Typeface Sans = new(new FontFamily("Segoe UI"), FontStyles.Normal, FontWeights.Bold, FontStretches.Normal);
         private static readonly Typeface Symbols = new("Segoe UI Symbol");
@@ -56,13 +56,13 @@ public sealed class CardView : Button
         private static readonly Palette Dark = new("#262C30", "#363E43", ["#F3EDDF", "#F3EDDF", "#FF8578", "#FF8578"]);
 
         private readonly Card? card;
-        private readonly bool dimmed, marked;
+        private readonly bool dimmed, marked, outlined;
         private readonly DeckLook look;
         private readonly Button owner;
 
-        public Face(Card? card, bool dimmed, bool marked, DeckLook look, Button owner)
+        public Face(Card? card, bool dimmed, bool marked, bool outlined, DeckLook look, Button owner)
         {
-            (this.card, this.dimmed, this.marked, this.look, this.owner) = (card, dimmed, marked, look, owner);
+            (this.card, this.dimmed, this.marked, this.outlined, this.look, this.owner) = (card, dimmed, marked, outlined, look, owner);
             owner.MouseEnter += (_, _) => InvalidateVisual();
             owner.MouseLeave += (_, _) => InvalidateVisual();
             owner.IsKeyboardFocusedChanged += (_, _) => InvalidateVisual();
@@ -93,6 +93,8 @@ public sealed class CardView : Button
             if (dimmed) dc.DrawRoundedRectangle(Shade, null, bounds, 7, 7);
             if (marked || owner.IsMouseOver || owner.IsKeyboardFocused)
                 dc.DrawRoundedRectangle(null, new Pen(marked ? Brass : Brushes.White, 4), Rect.Inflate(bounds, -1, -1), 6, 6);
+            // Around the card, in the gap to its neighbors, so that it shows together with the border of a chosen card.
+            if (outlined) dc.DrawRoundedRectangle(null, new Pen(Outline, 3), Rect.Inflate(bounds, 1.8, 1.8), 8.5, 8.5);
             dc.Pop();
         }
 

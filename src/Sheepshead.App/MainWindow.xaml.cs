@@ -330,7 +330,7 @@ public partial class MainWindow : Window
             case Phase.Burying:
                 while (true)
                 {
-                    var answer = await Ask("Choose two cards to bury. Their points count for you.", [new(Slot.Bury, "Bury", "bury", selected.Count switch { 0 => "choose 2 cards", 1 => "choose 1 more", _ => "set these 2 aside" })], next.Hands[Me], token, () => selected.Count == 2);
+                    var answer = await Ask("Choose two cards to bury. Their points count for you. The blind is outlined in blue.", [new(Slot.Bury, "Bury", "bury", selected.Count switch { 0 => "choose 2 cards", 1 => "choose 1 more", _ => "set these 2 aside" })], next.Hands[Me], token, () => selected.Count == 2);
                     if (answer is Card c) { if (!selected.Remove(c) && selected.Count < 2) selected.Add(c); hinted.Clear(); continue; }
                     if (selected.Count == 2) break;
                 }
@@ -539,7 +539,7 @@ public partial class MainWindow : Window
         {
             var c = cards[i];
             var can = clickable.Contains(c);
-            var view = new CardView(c, can, choice is not null && clickable.Count > 0 && !can, hinted.Contains(c) || selected.Contains(c));
+            var view = new CardView(c, can, choice is not null && clickable.Count > 0 && !can, hinted.Contains(c) || selected.Contains(c), outlined: h.Phase == Phase.Burying && h.Picker == Me && h.Blind.Contains(c));
             if (can) view.Click += (_, _) => choice?.TrySetResult(c);
             Place(view, left + i * 92, selected.Contains(c) ? 520 : 534);
         }
