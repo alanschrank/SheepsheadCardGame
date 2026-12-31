@@ -12,6 +12,8 @@
         <SolidColorBrush x:Key="PickerFill" Color="#6A4D14"/>
         <SolidColorBrush x:Key="PartnerFill" Color="#1D5170"/>
         <SolidColorBrush x:Key="PartnerLine" Color="#8CCDF0"/>
+        <SolidColorBrush x:Key="CrackLine" Color="#FF8A80"/>
+        <SolidColorBrush x:Key="CrackFill" Color="#7A2420"/>
         <SolidColorBrush x:Key="Ink" Color="#1E2423"/>
 
         <Style x:Key="ActionButton" TargetType="Button">

@@ -96,6 +96,8 @@
         </Grid>
         <CheckBox x:Name="WaitBox" Content="Wait for me after each trick"/>
         <CheckBox x:Name="ForcedBox" Content="Play my card for me when only one is allowed"/>
+        <CheckBox x:Name="HighlightBox" Content="Highlight the picker, partner and first player to crack"/>
+        <CheckBox x:Name="LookBox" Content="Let me look at the cards I buried, with a right click"/>
 
         <Grid Margin="0,4,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="64"/></Grid.ColumnDefinitions>

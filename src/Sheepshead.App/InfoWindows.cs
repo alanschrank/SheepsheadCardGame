@@ -64,7 +64,7 @@ public sealed class RulesWindow : InfoWindow
         Paragraph("Clubs, spades and hearts are fail suits, each ranked A 10 K 9 8 7.");
         Paragraph("Points: ace 11, ten 10, king 4, queen 3, jack 2, the rest nothing. There are 120 in all.");
         Heading("Picking");
-        Paragraph("Starting left of the dealer, each player may pick up the blind or pass. The picker buries two cards, whose points count for the picker's side, and plays with one partner against the other three.");
+        Paragraph("Starting left of the dealer, each player may pick up the blind or pass. The picker buries two cards, whose points count for the picker's side, and plays with one partner against the other three. The buried cards lie face down beside the picker. If the settings allow it, right-click your own to look at them for a few seconds.");
         Heading("Partner: called ace");
         Paragraph("The picker calls a fail ace they don't hold, in a suit they do hold. Whoever has it is the partner, and stays secret until it is played.");
         Paragraph("When the called suit is first led, the partner must play the ace. Until then the partner may not throw it on another suit or lead a different card of that suit, and the picker must keep a card of the suit.");
@@ -77,7 +77,7 @@ public sealed class RulesWindow : InfoWindow
         Paragraph("The picker's side needs 61 points. A win is worth 1, with 91 or more 2, and with every trick 3. A loss costs 1, with 30 or fewer 2, and without a trick 3. Holding the other side to 2 is called no schneider, and to 3 no tricker. With double on the bump, which is normally on, the picker's side pays double for a loss.");
         Paragraph("Each opponent wins or loses that amount, the partner the same, and the picker twice as much, or four times as much when alone. Going alone, one against four, is offered after burying.");
         Heading("Cracking and blitzing (optional)");
-        Paragraph("After the call, an opponent may crack to double the hand. The picker or the partner may then recrack, and any opponent may re-recrack. Each doubles the hand again. In the settings you choose whether a player who passed may make the first crack. A partner who recracks gives themselves away.");
+        Paragraph("After the call, an opponent may crack to double the hand, and is then marked as such. The picker or the partner may then recrack, and any opponent may re-recrack. Each doubles the hand again. In the settings you choose whether a player who passed may make the first crack. A partner who recracks gives themselves away.");
         Paragraph("Blitzing shows a pair of black or red queens or jacks, and each pair doubles the hand. The picker blitzes when picking, before seeing the blind. A player who passes can blitz then only if the settings allow it; that does not tell which side they will be on, and it is lost if the hand is dealt again. Others blitz on their turn to crack, with or without cracking. The picker's side gets that turn only after a crack, and a player who passed only if the settings let them make the first crack, or after a recrack.");
         Heading("When everyone passes");
         Paragraph("In a leaster everyone plays alone and the fewest points win, but only for a player who took a trick. The last trick also takes the blind. The winner collects 1 from each other player.");

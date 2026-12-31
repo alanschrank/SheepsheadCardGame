@@ -20,6 +20,9 @@ You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 
 The Rules button in the game explains the rules, the levels and the keys. Rule changes in Settings apply from the next hand.
 
+The two cards a picker buried lie face down beside them. Right-click your own to look at them for a few seconds; a setting turns this off.
+The picker, the partner once known and the first player to crack are highlighted in gold, blue and red. Another setting leaves only their badges.
+
 ### House rules
 
 All of these are in Settings:
@@ -46,6 +49,8 @@ Each computer player has a level, shown below its name:
 - **Expert** looks at more deals, trusts those that explain the play so far, and works out the last tricks exactly.
 
 None of them can see hidden cards. They were tuned on simulated hands and do not change with the games you play.
+
+### Replays
 
 While replaying a hand, right-click a computer player to change its level for that replay.
 

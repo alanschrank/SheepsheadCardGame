@@ -32,6 +32,12 @@ public sealed record AppSettings
     [JsonIgnore] public DeckLook Look => new(Deck, Back);
     public bool PlayForcedCards { get; init; } = true;
 
+    /// <summary>Whether the picker, the partner and the first player to crack get a colored panel. Their badges always show.</summary>
+    public bool HighlightPlayers { get; init; } = true;
+
+    /// <summary>A picker may look again at the cards they buried.</summary>
+    public bool LookAtBuried { get; init; } = true;
+
     /// <summary>SHEEPSHEAD_DATA names another folder, so that trying things out leaves real results alone.</summary>
     private static readonly string Folder = Environment.GetEnvironmentVariable("SHEEPSHEAD_DATA") is { Length: > 0 } other ? other : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead");
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");

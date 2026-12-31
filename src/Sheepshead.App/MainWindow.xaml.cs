@@ -52,6 +52,7 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
         recent = OpenRecent();
+        lookEnds.Tick += (_, _) => Look(false);
         reminder.Tick += (_, _) => { reminder.Stop(); flashing = true; Flash(); };
         // On a small screen the usual smallest size may not fit.
         MinWidth = Math.Min(MinWidth, SystemParameters.WorkArea.Width);
@@ -206,6 +207,7 @@ public partial class MainWindow : Window
     private async Task PlayHand(Hand start, bool resume, CancellationToken token)
     {
         hand = start;
+        Look(false);
         ClearChoice();
         Log.Children.Clear();
         if (resume)
@@ -501,7 +503,8 @@ public partial class MainWindow : Window
 
     private int clearedTricks;
     private static readonly Point[] SeatSpots = [new(0, 0), new(0, 228), new(150, 6), new(630, 6), new(780, 228)];
-    private static readonly Point[] UnderSpots = [default, new(222, 262), new(372, 30), new(570, 30), new(720, 262)];
+    private static readonly Point[] UnderSpots = [default, new(232, 184), new(452, 30), new(490, 30), new(710, 184)];
+    private static readonly Point[] BuriedSpots = [default, new(222, 262), new(372, 30), new(550, 30), new(700, 262)];
     private static readonly Point[] TrickSpots = [new(458, 296), new(306, 252), new(396, 126), new(520, 126), new(610, 252)];
 
     private void Draw()
@@ -529,6 +532,7 @@ public partial class MainWindow : Window
         DrawButtons(h);
 
         DrawUnder(h, 510 + mine.DesiredSize.Width / 2);
+        if (!showResult) DrawBuried(h, 490 - mine.DesiredSize.Width / 2);
         var cards = HandRow(h);
         var left = 500 - (cards.Count * 92 - 8) / 2.0;
         for (var i = 0; i < cards.Count; i++)
@@ -549,6 +553,43 @@ public partial class MainWindow : Window
     {
         var under = h.Picker == Me ? WaitingUnder(h) : null;
         return [.. Card.Sort(h.Hands[Me]).Where(c => c != under)];
+    }
+
+    // ---- The two cards the picker put aside ----
+
+    private readonly DispatcherTimer lookEnds = new() { Interval = TimeSpan.FromSeconds(4) };
+    private bool looking;
+
+    /// <summary>Turns the person's own buried cards up for a few seconds, or down again.</summary>
+    private void Look(bool on)
+    {
+        lookEnds.Stop();
+        if (on) lookEnds.Start();
+        if (looking == on) return;
+        looking = on;
+        Draw();
+    }
+
+    /// <summary>Lays the buried cards face down beside the picker. They are named at the end of the hand.</summary>
+    private void DrawBuried(Hand h, double leftOfMe)
+    {
+        if (h.Picker is not { } seat || h.Buried.Count == 0) return;
+        var may = seat == Me && settings.LookAtBuried;
+        var up = may && looking;
+        var pile = new Canvas { Width = up ? 104 : 70, Height = 72, Background = Brushes.Transparent }; // transparent, so that all of it can be clicked
+        for (var i = 0; i < h.Buried.Count; i++)
+        {
+            var view = new CardView(up ? h.Buried[i] : null, scale: 0.6) { IsHitTestVisible = false };
+            Canvas.SetLeft(view, i * (up ? 54 : 20));
+            pile.Children.Add(view);
+        }
+        if (may)
+        {
+            if (!up) pile.ToolTip = "The cards you buried. Right-click to look at them.";
+            pile.MouseRightButtonUp += (_, e) => { e.Handled = true; Look(!looking); };
+        }
+        var spot = seat == Me ? new Point(leftOfMe - pile.Width, 414) : BuriedSpots[seat];
+        Place(pile, spot.X, spot.Y);
     }
 
     /// <summary>Lays the face-down card beside the picker. Only the person's own is named, and can be played from there.</summary>
@@ -686,7 +727,8 @@ public partial class MainWindow : Window
         if (seat == h.Dealer) tags.Add("Dealer");
         var isPicker = seat == h.Picker;
         var isPartner = ShowsPartner(h, seat);
-        for (var i = 0; i < h.Cracks.Count; i++) if (h.Cracks[i] == seat) tags.Add(CrackWord(i));
+        var cracked = h.Cracks.Count > 0 && h.Cracks[0] == seat; // always an opponent, so never the picker or partner
+        for (var i = 1; i < h.Cracks.Count; i++) if (h.Cracks[i] == seat) tags.Add(CrackWord(i));
         if (h.Blitzes[seat] != 0) tags.Add("blitz " + Blitz.Name(h.Blitzes[seat]));
         var tricks = h.TrickWinners.Count(w => w == seat);
         if (tricks > 0) tags.Add(tricks == 1 ? "1 trick" : $"{tricks} tricks");
@@ -705,7 +747,8 @@ public partial class MainWindow : Window
         var line = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Center, MinHeight = 19 };
         if (isPicker) line.Children.Add(PickerBadge(h));
         if (isPartner) line.Children.Add(Badge("PARTNER", "PartnerLine"));
-        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(isPicker || isPartner ? "Cream" : "Muted") });
+        if (cracked) line.Children.Add(Badge("CRACKED", "CrackLine"));
+        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(isPicker || isPartner || cracked ? "Cream" : "Muted") });
         var panel = new StackPanel { Children = { head, line } };
         if (seat != Me)
         {
@@ -717,12 +760,14 @@ public partial class MainWindow : Window
         }
         // Whose turn it is to crack stays hidden, because the partner is skipped.
         var active = h.Phase != Phase.Done && (h.Phase != Phase.Cracking || seat == Me && choice is not null) && h.Turn == seat && h.TrickWinners.Count <= clearedTricks;
+        // The colors that set a role apart, if any.
+        var (edge, fill) = !settings.HighlightPlayers ? (null, "FeltDark") : isPicker ? ("Brass", "PickerFill") : isPartner ? ("PartnerLine", "PartnerFill") : cracked ? ("CrackLine", "CrackFill") : (null, "FeltDark");
         var seatPanel = new Border
         {
             // The person's own panel has room beside it but not below it, so it grows sideways.
             Child = panel, MinWidth = 212, MaxWidth = seat == Me ? 460 : 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
-            BorderThickness = new Thickness(2), BorderBrush = active ? Brushes.White : isPicker ? Res("Brass") : isPartner ? Res("PartnerLine") : Brushes.Transparent,
-            Background = Res(isPicker ? "PickerFill" : isPartner ? "PartnerFill" : "FeltDark"),
+            BorderThickness = new Thickness(2), BorderBrush = active ? Brushes.White : edge is null ? Brushes.Transparent : Res(edge),
+            Background = Res(fill),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
         if (!replaying || seat == Me) return seatPanel;
