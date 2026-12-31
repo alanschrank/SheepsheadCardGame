@@ -13,6 +13,12 @@
     <AssemblyName>Sheepshead</AssemblyName>
     <ApplicationIcon>Sheepshead.ico</ApplicationIcon>
     <Version>0.9.0</Version>
+    <ReleaseDate>2026-12-31</ReleaseDate>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Sheepshead.ico" />
+    <AssemblyMetadata Include="ReleaseDate" Value="$(ReleaseDate)" />
+  </ItemGroup>
 
 </Project>

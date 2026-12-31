@@ -208,6 +208,7 @@ public partial class MainWindow : Window
     {
         hand = start;
         Look(false);
+        StopReminder(); // a hand given up on the person's turn leaves it running
         ClearChoice();
         Log.Children.Clear();
         if (resume)
@@ -845,6 +846,21 @@ public partial class MainWindow : Window
 
     private void OnKey(object sender, KeyEventArgs e)
     {
+        Action<object, RoutedEventArgs>? command = (Keyboard.Modifiers, e.Key) switch
+        {
+            (ModifierKeys.Control, Key.N) => NewGame_Click,
+            (ModifierKeys.Control, Key.R) => Recent_Click,
+            (ModifierKeys.Control, Key.H) => History_Click,
+            (ModifierKeys.Control, Key.OemComma) => Settings_Click,
+            (ModifierKeys.None, Key.F1) => Rules_Click,
+            _ => null,
+        };
+        if (command is not null)
+        {
+            e.Handled = true;
+            if (!e.IsRepeat) command(this, e);
+            return;
+        }
         var n = e.Key is >= Key.D1 and <= Key.D8 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad8 ? e.Key - Key.NumPad1 : -1;
         if (n < 0 || hand is null || Keyboard.Modifiers != ModifierKeys.None) return;
         var cards = HandRow(hand);
@@ -928,6 +944,11 @@ public partial class MainWindow : Window
     private void History_Click(object sender, RoutedEventArgs e) => new HistoryWindow(history, settings.Names) { Owner = this }.ShowDialog();
 
     private void Rules_Click(object sender, RoutedEventArgs e) => new RulesWindow { Owner = this }.ShowDialog();
+
+    private void About_Click(object sender, RoutedEventArgs e) => new AboutWindow { Owner = this }.ShowDialog();
+    private void Readme_Click(object sender, RoutedEventArgs e) => AboutWindow.Show(this, AboutWindow.Readme);
+    private void Report_Click(object sender, RoutedEventArgs e) => AboutWindow.Show(this, AboutWindow.Issues);
+    private void Exit_Click(object sender, RoutedEventArgs e) => Close();
 
     private void LastHand_Click(object sender, RoutedEventArgs e)
     {

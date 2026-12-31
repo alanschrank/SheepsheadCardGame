@@ -42,7 +42,7 @@ public sealed record AppSettings
     public bool LookAtBuried { get; init; } = true;
 
     /// <summary>SHEEPSHEAD_DATA names another folder, so that trying things out leaves real results alone.</summary>
-    private static readonly string Folder = Environment.GetEnvironmentVariable("SHEEPSHEAD_DATA") is { Length: > 0 } other ? other : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead");
+    public static readonly string Folder = Environment.GetEnvironmentVariable("SHEEPSHEAD_DATA") is { Length: > 0 } other ? other : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Sheepshead");
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
     public static readonly string HistoryPath = Path.Combine(Folder, "history.jsonl"), DealsPath = Path.Combine(Folder, "deals.json"), ConfigurationsPath = Path.Combine(Folder, "configurations.json");
     public static readonly JsonSerializerOptions Json = new() { WriteIndented = true, Converters = { new JsonStringEnumConverter() } };

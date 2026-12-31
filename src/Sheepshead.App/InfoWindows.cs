@@ -85,10 +85,10 @@ public sealed class RulesWindow : InfoWindow
         Heading("The computer players");
         Paragraph("The level below each name says how well that player plays. Casual goes by rules of thumb. Strong also tries out random deals that fit what it has seen. Expert tries more of them, trusts those that explain the play so far, and works out the last tricks exactly. None of them can see hidden cards. Set the levels in Settings, for each player or for all at once.");
         Heading("Playing a hand again");
-        Paragraph("Replay shows your last hands as they were dealt. Play one again to try something else: it never changes the scores or the history, and the hand you were in the middle of waits for you. During a replay, right-click a computer player to choose how well they play, from their next move until you go back to the game.");
+        Paragraph("Replay a hand, in the Game menu, shows your last hands as they were dealt. Play one again to try something else: it never changes the scores or the history, and the hand you were in the middle of waits for you. During a replay, right-click a computer player to choose how well they play, from their next move until you go back to the game.");
         Heading("Keys");
-        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Esc goes back from a pop-up, Alt+H gives a hint. Make the window larger to enlarge everything; Settings has other card designs, and can save all your choices under a name.");
-        Heading("About");
-        Paragraph("Sheepshead, copyright (c) 2026 Alan Schrank. Free software under the MIT License, without warranty. Made with .NET and WPF. For more on the game and its variants, see \u201cSheepshead (card game)\u201d on Wikipedia, and pagat.com.");
+        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Esc goes back from a pop-up, Alt+H gives a hint, Alt+L shows the last hand, F1 opens these rules. The Game menu shows its own keys, and Alt+G opens it. Make the window larger to enlarge everything; Settings has other card designs, and can save all your choices under a name.");
+        Heading("More");
+        Paragraph("For more on the game and its variants, see \u201cSheepshead (card game)\u201d on Wikipedia, and pagat.com.");
     }
 }

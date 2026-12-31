@@ -11,12 +11,22 @@
                     <Button x:Name="EndReplayButton" Content="_Back to the game" Visibility="Collapsed" Style="{StaticResource BarButton}" Background="{StaticResource Brass}" Foreground="{StaticResource Ink}" Click="EndReplay_Click"/>
                     <Button x:Name="HintButton" Content="_Hint" Style="{StaticResource BarButton}" Click="Hint_Click"/>
                     <Button x:Name="LastHandButton" Content="_Last hand" Style="{StaticResource BarButton}" Click="LastHand_Click" IsEnabled="False"/>
-                    <Button x:Name="RecentButton" Content="Re_play" ToolTip="Show recent hands and play one again" Style="{StaticResource BarButton}" Click="Recent_Click"/>
-                    <Button Content="Hi_story" Style="{StaticResource BarButton}" Click="History_Click"/>
-                    <Button Content="_Rules" Style="{StaticResource BarButton}" Click="Rules_Click"/>
-                    <Button Content="S_ettings" Style="{StaticResource BarButton}" Click="Settings_Click"/>
-                    <Button Content="_New game" Style="{StaticResource BarButton}" Click="NewGame_Click"/>
                 </StackPanel>
+                <Menu DockPanel.Dock="Left" Background="Transparent" VerticalAlignment="Center" Margin="-6,0,14,0">
+                    <MenuItem Header="_Game" Style="{StaticResource MenuHeading}">
+                        <MenuItem Header="_New game" InputGestureText="Ctrl+N" Style="{StaticResource MenuEntry}" Click="NewGame_Click"/>
+                        <MenuItem Header="_Replay a hand" InputGestureText="Ctrl+R" ToolTip="Show recent hands and play one again" Style="{StaticResource MenuEntry}" Click="Recent_Click"/>
+                        <MenuItem Header="_History" InputGestureText="Ctrl+H" Style="{StaticResource MenuEntry}" Click="History_Click"/>
+                        <MenuItem Header="_Settings" InputGestureText="Ctrl+," Style="{StaticResource MenuEntry}" Click="Settings_Click"/>
+                        <MenuItem Header="E_xit" InputGestureText="Alt+F4" Style="{StaticResource MenuEntry}" Click="Exit_Click"/>
+                    </MenuItem>
+                    <MenuItem Header="Hel_p" Style="{StaticResource MenuHeading}">
+                        <MenuItem Header="_Rules" InputGestureText="F1" Style="{StaticResource MenuEntry}" Click="Rules_Click"/>
+                        <MenuItem Header="Read_me on GitHub" Style="{StaticResource MenuEntry}" Click="Readme_Click"/>
+                        <MenuItem Header="Report a _problem" Style="{StaticResource MenuEntry}" Click="Report_Click"/>
+                        <MenuItem Header="_About Sheepshead" Style="{StaticResource MenuEntry}" Click="About_Click"/>
+                    </MenuItem>
+                </Menu>
                 <TextBlock x:Name="StatusText" VerticalAlignment="Center" FontSize="14" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
         </Border>

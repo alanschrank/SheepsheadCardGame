@@ -25,7 +25,7 @@ Not included: three- and four-handed play.
 
 ## Play
 
-The Rules button in the game explains the rules, the levels and the keys. Rule changes in Settings apply from the next hand.
+Rules in the Help menu (F1) explains the rules, the levels and the keys. Settings and Replay are in the Game menu. Rule changes in Settings apply from the next hand.
 
 When you pick, the two cards from the blind are outlined in blue in your hand until you have buried.
 The two cards a picker buried lie face down beside them. Right-click your own to look at them for a few seconds; a setting turns this off.
@@ -77,7 +77,7 @@ You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 - `tools/Sheepshead.Tune`: tunes the numbers Expert plays by
 - `tools/package.ps1`: builds the zip for players, in `artifacts`
 
-To release a version, set it in `src/Sheepshead.App/Sheepshead.App.csproj`, describe it in `docs/releases`, and push a tag such as `v0.9.0`. GitHub then runs the tests, builds the zip and drafts the release, to be checked and published by hand.
+To release a version, set it and its date in `src/Sheepshead.App/Sheepshead.App.csproj`, describe it in `docs/releases`, and push a tag such as `v0.9.0`. GitHub then runs the tests, builds the zip and drafts the release, to be checked and published by hand.
 
 The game keeps its settings (`settings.json`), named configurations (`configurations.json`), results (`history.jsonl`) and recent deals (`deals.json`) in `%APPDATA%\Sheepshead`,
 and sends nothing anywhere. Set the environment variable `SHEEPSHEAD_DATA` to use another folder.
