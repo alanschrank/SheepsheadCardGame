@@ -8,7 +8,12 @@ namespace Sheepshead.App;
 public sealed record AppSettings
 {
     public RuleSet Rules { get; init; } = new();
-    public Skill Skill { get; init; } = Skill.Strong;
+
+    /// <summary>How well each computer player plays, in the order of the seats after yours.</summary>
+    public Skill[] Levels { get; init; } = [Core.Skill.Strong, Core.Skill.Strong, Core.Skill.Strong, Core.Skill.Strong];
+
+    /// <summary>The one level for all of them in files from before each had its own. Never written.</summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public Skill? Skill { get; init; }
 
     /// <summary>Your name first, then the others clockwise.</summary>
     public string[] Names { get; init; } = ["You", "Gretchen", "Otto", "Hildy", "Walt"];
@@ -46,7 +51,8 @@ public sealed record AppSettings
     public AppSettings Cleaned() => this is { Rules: not null, Names: { Length: Hand.Players } names } && names.All(n => !string.IsNullOrWhiteSpace(n))
         ? this with
         {
-            Pace = Math.Clamp(Pace, 0, 5000), Skill = Enum.IsDefined(Skill) ? Skill : Skill.Strong,
+            Pace = Math.Clamp(Pace, 0, 5000), Skill = null,
+            Levels = [.. Enumerable.Range(0, Hand.Players - 1).Select(i => Skill ?? (Levels is { Length: Hand.Players - 1 } ? Levels[i] : Core.Skill.Strong)).Select(l => Enum.IsDefined(l) ? l : Core.Skill.Strong)],
             FlashAfter = Math.Clamp(FlashAfter, 0, MaxFlashAfter), KeepDeals = Math.Clamp(KeepDeals, 0, MaxKeepDeals),
         }
         : new();

@@ -65,20 +65,22 @@
         <UniformGrid x:Name="BlitzGrid" Rows="1"/>
         <CheckBox x:Name="PassBlitzBox" Content="Players may also blitz while passing on the blind"/>
 
-        <TextBlock Style="{StaticResource Head}" Text="Names (you first, then clockwise)" Margin="0,16,0,6"/>
+        <TextBlock Style="{StaticResource Head}" Text="Players (you first, then clockwise)" Margin="0,16,0,6"/>
         <UniformGrid x:Name="NameGrid" Rows="1"/>
+        <UniformGrid x:Name="LevelGrid" Rows="1"><TextBlock Text="Play level:" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,10,0"/></UniformGrid>
         </StackPanel>
         <StackPanel Grid.Column="2">
         <TextBlock Style="{StaticResource Head}" Text="Play"/>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
-            <Label Content="_Computer players" Target="{Binding ElementName=SkillBox}"/>
-            <ComboBox x:Name="SkillBox" Grid.Column="1" AutomationProperties.Name="Computer players">
+            <Label Content="All _computer players" Target="{Binding ElementName=SkillBox}"/>
+            <ComboBox x:Name="SkillBox" Grid.Column="1" SelectionChanged="Skill_Changed" AutomationProperties.Name="All computer players">
                 <ComboBoxItem Content="Casual"/>
                 <ComboBoxItem Content="Strong"/>
                 <ComboBoxItem Content="Expert"/>
             </ComboBox>
+            <TextBlock x:Name="SkillHint" Grid.Column="1" Text="Different levels" IsHitTestVisible="False" VerticalAlignment="Center" Margin="10,0" Foreground="#5F6866"/>
             <Label Grid.Row="1" Content="_Speed" Target="{Binding ElementName=PaceBox}"/>
             <ComboBox x:Name="PaceBox" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="Speed">
                 <ComboBoxItem Content="Slow"/>

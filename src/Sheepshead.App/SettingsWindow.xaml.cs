@@ -36,6 +36,10 @@ public partial class SettingsWindow : Window
             var box = new TextBox();
             AutomationProperties.SetName(box, $"Name {i + 1}");
             NameGrid.Children.Add(box);
+            if (i == 0) continue;
+            var level = new ComboBox { ItemsSource = Enum.GetValues<Skill>(), Margin = new Thickness(0, 6, 6, 0), Padding = new Thickness(5, 4, 5, 4) };
+            AutomationProperties.SetName(level, $"Play level {i + 1}");
+            LevelGrid.Children.Add(level);
         }
         KeepBox.Text = $"{current.KeepDeals}";
         Fill(current);
@@ -60,13 +64,25 @@ public partial class SettingsWindow : Window
         CrackBox.SelectedIndex = (int)s.Rules.Crack;
         foreach (var box in BlitzGrid.Children.OfType<CheckBox>()) box.IsChecked = s.Rules.Blitz.HasFlag((BlitzPairs)box.Tag);
         PassBlitzBox.IsChecked = s.Rules.BlitzWhenPassing;
-        SkillBox.SelectedIndex = (int)s.Skill;
+        foreach (var (box, level) in LevelBoxes.Zip(s.Levels)) box.SelectedItem = level;
         PaceBox.SelectedIndex = Array.IndexOf(Paces, Paces.MinBy(p => Math.Abs(p - s.Pace)));
         DeckBox.SelectedIndex = (int)s.Deck;
         BackBox.SelectedIndex = (int)s.Back;
         WaitBox.IsChecked = s.WaitAfterTrick;
         ForcedBox.IsChecked = s.PlayForcedCards;
         for (var i = 0; i < Hand.Players; i++) ((TextBox)NameGrid.Children[i]).Text = s.Names[i];
+        filling = false;
+    }
+
+    private IEnumerable<ComboBox> LevelBoxes => LevelGrid.Children.OfType<ComboBox>();
+    private Skill[] Levels => [.. LevelBoxes.Select(b => (Skill)b.SelectedItem)];
+
+    /// <summary>Gives every computer player the same level.</summary>
+    private void Skill_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (filling || SkillBox.SelectedIndex < 0) return;
+        filling = true;
+        foreach (var box in LevelBoxes) box.SelectedItem = (Skill)SkillBox.SelectedIndex;
         filling = false;
     }
 
@@ -87,6 +103,8 @@ public partial class SettingsWindow : Window
         if (filling) return;
         filling = true;
         PassBlitzBox.IsEnabled = BlitzGrid.Children.OfType<CheckBox>().Any(b => b.IsChecked == true);
+        SkillBox.SelectedIndex = Levels.Distinct().Count() == 1 ? (int)Levels[0] : -1;
+        SkillHint.Visibility = SkillBox.SelectedIndex < 0 ? Visibility.Visible : Visibility.Collapsed;
         var match = int.TryParse(FlashBox.Text, out var flash) ? configurations.Matching(Read(flash)) : null;
         ConfigBox.SelectedItem = match;
         if (match is not null) lastName = match.Name;
@@ -187,7 +205,7 @@ public partial class SettingsWindow : Window
             Blitz = BlitzGrid.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Aggregate(BlitzPairs.None, (all, b) => all | (BlitzPairs)b.Tag),
             BlitzWhenPassing = PassBlitzBox.IsChecked == true,
         },
-        Skill = (Skill)SkillBox.SelectedIndex,
+        Levels = Levels,
         Pace = Paces[PaceBox.SelectedIndex],
         Deck = (DeckStyle)DeckBox.SelectedIndex,
         Back = (DeckBack)BackBox.SelectedIndex,

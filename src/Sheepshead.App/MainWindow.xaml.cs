@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 
     // While an old hand is played again, the real one waits here.
     private bool replaying;
+    private readonly Skill?[] replayLevels = new Skill?[Hand.Players]; // levels chosen for the replay only
     private Hand? settled;    // the real hand after its last complete move
     private bool recorded;    // whether its result has been counted
     private Hand? parked;
@@ -144,9 +145,34 @@ public partial class MainWindow : Window
         catch (OperationCanceledException) { }
     }
 
+    /// <summary>How well a computer player plays now.</summary>
+    private Skill LevelOf(int seat) => replayLevels[seat] ?? settings.Levels[seat - 1];
+
+    /// <summary>Lets the person choose how well a computer player plays for the rest of the replay.</summary>
+    private void ShowLevels(int seat)
+    {
+        // Placed on the window, because the seat's panel is drawn anew after every move.
+        var menu = new ContextMenu { PlacementTarget = this, Placement = System.Windows.Controls.Primitives.PlacementMode.MousePoint };
+        menu.Items.Add(new MenuItem { Header = $"{PlayerName(seat).Replace("_", "__")} plays", IsEnabled = false });
+        foreach (var level in Enum.GetValues<Skill>())
+        {
+            var item = new MenuItem { Header = $"{level}", IsChecked = level == LevelOf(seat) };
+            item.Click += (_, _) =>
+            {
+                if (!replaying || level == LevelOf(seat)) return;
+                replayLevels[seat] = level;
+                Say($"{PlayerName(seat)} now plays at level {level}.");
+                Draw();
+            };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
     private void SetReplaying(bool on)
     {
         replaying = on;
+        if (!on) Array.Clear(replayLevels);
         EndReplayButton.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -206,10 +232,11 @@ public partial class MainWindow : Window
             {
                 // No pause while others consider cracking: it would show who is asked, and so who the partner is.
                 // For the same reason an expert's thinking stays within the pause: a quick answer would show that only one card was allowed.
-                var expert = settings.Skill == Skill.Expert;
+                var level = LevelOf(hand.Turn);
+                var expert = level == Skill.Expert;
                 var length = expert ? Math.Max(settings.Pace, 250) : settings.Pace;
                 var pause = hand.Phase == Phase.Cracking ? Task.CompletedTask : Task.Delay(length, token);
-                var next = await Decide(hand, expert ? Expert(length * 0.8) : new Ai(settings.Skill, Random.Shared));
+                var next = await Decide(hand, expert ? Expert(length * 0.8) : new Ai(level, Random.Shared));
                 await pause;
                 token.ThrowIfCancellationRequested(); // a new game may have replaced the hand
                 hand = next;
@@ -653,6 +680,7 @@ public partial class MainWindow : Window
     private FrameworkElement SeatPanel(Hand h, int seat)
     {
         var tags = new List<string>();
+        if (seat != Me) tags.Add($"{LevelOf(seat)}");
         if (seat == h.Dealer) tags.Add("Dealer");
         var isPicker = seat == h.Picker;
         var isPartner = ShowsPartner(h, seat);
@@ -687,7 +715,7 @@ public partial class MainWindow : Window
         }
         // Whose turn it is to crack stays hidden, because the partner is skipped.
         var active = h.Phase != Phase.Done && (h.Phase != Phase.Cracking || seat == Me && choice is not null) && h.Turn == seat && h.TrickWinners.Count <= clearedTricks;
-        return new Border
+        var seatPanel = new Border
         {
             // The person's own panel has room beside it but not below it, so it grows sideways.
             Child = panel, MinWidth = 212, MaxWidth = seat == Me ? 460 : 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
@@ -695,6 +723,10 @@ public partial class MainWindow : Window
             Background = Res(isPicker ? "PickerFill" : isPartner ? "PartnerFill" : "FeltDark"),
             HorizontalAlignment = HorizontalAlignment.Center,
         };
+        if (!replaying || seat == Me) return seatPanel;
+        seatPanel.ToolTip = $"Right-click to choose how well {PlayerName(seat)} plays in this replay";
+        seatPanel.MouseRightButtonUp += (_, e) => { e.Handled = true; ShowLevels(seat); };
+        return seatPanel;
     }
 
     private void DrawTrick(Hand h, Trick trick, bool complete)
@@ -756,7 +788,7 @@ public partial class MainWindow : Window
         if (hand is not { } h || h.Turn != Me || choice is not { } asked) return;
         HintButton.IsEnabled = false;
         var copy = h.Clone();
-        var ai = settings.Skill == Skill.Expert ? Expert(1000) : new Ai(Skill.Strong, Random.Shared) { Samples = 150 };
+        var ai = Enumerable.Range(1, Hand.Players - 1).Any(s => LevelOf(s) == Skill.Expert) ? Expert(1000) : new Ai(Skill.Strong, Random.Shared) { Samples = 150 };
         object advice = await Task.Run<object>(() => copy.Phase switch
         {
             Phase.Picking => ai.ShouldPick(copy) ? (true, ai.ChoosePickBlitz(copy)) : (false, Ai.ChoosePassBlitz(copy)),
