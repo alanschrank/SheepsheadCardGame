@@ -57,6 +57,7 @@ public partial class SettingsWindow : Window
         // The lists are in the order of the enums.
         PartnerBox.SelectedIndex = (int)s.Rules.Partner;
         NoPickBox.SelectedIndex = (int)s.Rules.NoPick;
+        PassedBox.SelectedIndex = (int)s.Rules.PassedHands;
         CallUpBox.IsChecked = s.Rules.CallUp;
         UnderBox.IsChecked = s.Rules.UnderFaceUp;
         AloneBox.IsChecked = s.Rules.AllowAlone;
@@ -151,6 +152,8 @@ public partial class SettingsWindow : Window
     private void Partner_Changed(object sender, SelectionChangedEventArgs e) =>
         CallUpBox.IsEnabled = !(UnderBox.IsEnabled = PartnerBox.SelectedIndex == (int)PartnerMethod.CalledAce);
 
+    private void NoPick_Changed(object sender, SelectionChangedEventArgs e) => PassedBox.IsEnabled = NoPickBox.SelectedIndex == (int)NoPickRule.Doubler;
+
     private void Deck_Changed(object sender, SelectionChangedEventArgs e)
     {
         if (DeckBox.SelectedIndex < 0 || BackBox.SelectedIndex < 0) return; // still opening
@@ -199,7 +202,7 @@ public partial class SettingsWindow : Window
     {
         Rules = new RuleSet
         {
-            Partner = (PartnerMethod)PartnerBox.SelectedIndex, NoPick = (NoPickRule)NoPickBox.SelectedIndex,
+            Partner = (PartnerMethod)PartnerBox.SelectedIndex, NoPick = (NoPickRule)NoPickBox.SelectedIndex, PassedHands = (PassedHandRule)PassedBox.SelectedIndex,
             CallUp = CallUpBox.IsChecked == true, UnderFaceUp = UnderBox.IsChecked == true, AllowAlone = AloneBox.IsChecked == true, DoubleOnTheBump = BumpBox.IsChecked == true,
             Crack = (CrackRule)CrackBox.SelectedIndex,
             Blitz = BlitzGrid.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Aggregate(BlitzPairs.None, (all, b) => all | (BlitzPairs)b.Tag),

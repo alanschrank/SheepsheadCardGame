@@ -192,4 +192,28 @@ public class HandTests
         Assert.Equal(0, table.Doublers);
         Assert.All(table.Scores, s => Assert.Equal(0, s % 4));
     }
+
+    /// <summary>The stakes of hands of which some are passed (P) and others played.</summary>
+    [Theory]
+    [InlineData(PassedHandRule.EachDoubles, "PPPxx", new[] { 1, 2, 4, 8, 1 })]
+    [InlineData(PassedHandRule.EachDoubles, "PPPPPPPx", new[] { 1, 2, 4, 8, 16, 32, 32, 32 })]
+    [InlineData(PassedHandRule.Once, "PPPxx", new[] { 1, 2, 2, 2, 1 })]
+    [InlineData(PassedHandRule.OneHandEach, "PPxxx", new[] { 1, 2, 2, 2, 1 })]
+    [InlineData(PassedHandRule.OneHandEach, "PPxPxxx", new[] { 1, 2, 2, 2, 2, 2, 1 })]
+    public void Passed_hands_double_by_rule(PassedHandRule rule, string hands, int[] stakes)
+    {
+        var table = new Table(new Random(3));
+        var rules = Ace with { NoPick = NoPickRule.Doubler, PassedHands = rule };
+        var seen = new List<int>();
+        foreach (var kind in hands)
+        {
+            var h = table.Deal(rules);
+            seen.Add(h.Multiplier);
+            if (kind == 'P') for (var i = 0; i < 5; i++) h.Pass();
+            else h.Pick();
+            while (h.Phase != Phase.Done) new Ai(Skill.Casual, new Random(1)).Act(h);
+            table.Record(h);
+        }
+        Assert.Equal(stakes, seen);
+    }
 }

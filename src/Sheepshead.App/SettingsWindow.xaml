@@ -33,18 +33,24 @@
         <TextBlock Style="{StaticResource Head}" Text="Rules (from the next hand)"/>
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+            <Grid.RowDefinitions><RowDefinition/><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
             <Label Content="_Partner" Target="{Binding ElementName=PartnerBox}"/>
             <ComboBox x:Name="PartnerBox" Grid.Column="1" SelectionChanged="Partner_Changed" AutomationProperties.Name="Partner">
                 <ComboBoxItem Content="Called ace"/>
                 <ComboBoxItem Content="Jack of diamonds"/>
             </ComboBox>
             <Label Grid.Row="1" Content="If _everyone passes" Target="{Binding ElementName=NoPickBox}"/>
-            <ComboBox x:Name="NoPickBox" Grid.Row="1" Grid.Column="1" AutomationProperties.Name="If everyone passes">
+            <ComboBox x:Name="NoPickBox" Grid.Row="1" Grid.Column="1" SelectionChanged="NoPick_Changed" AutomationProperties.Name="If everyone passes">
                 <ComboBoxItem Content="Play a leaster"/>
                 <ComboBoxItem Content="Deal again, next hand doubled"/>
                 <ComboBoxItem Content="Deal again"/>
                 <ComboBoxItem Content="Dealer must pick"/>
+            </ComboBox>
+            <Label Grid.Row="2" Content="Passed hands do_uble" Target="{Binding ElementName=PassedBox}"/>
+            <ComboBox x:Name="PassedBox" Grid.Row="2" Grid.Column="1" AutomationProperties.Name="Passed hands double">
+                <ComboBoxItem Content="Again each time: ×2, ×4, up to ×32"/>
+                <ComboBoxItem Content="Only once: ×2"/>
+                <ComboBoxItem Content="One more hand each: ×2"/>
             </ComboBox>
         </Grid>
         <CheckBox x:Name="CallUpBox" Content="Holding the J♦, the picker calls the next jack"/>

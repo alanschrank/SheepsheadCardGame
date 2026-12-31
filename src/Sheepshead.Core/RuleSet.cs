@@ -5,6 +5,10 @@ public enum PartnerMethod { CalledAce, JackOfDiamonds }
 /// <summary>What happens when all five players pass.</summary>
 public enum NoPickRule { Leaster, Doubler, Redeal, DealerMustPick }
 
+/// <summary>What passed hands do to the stakes with <see cref="NoPickRule.Doubler"/>: each doubles the next hand again,
+/// the next hand is doubled just once, or each makes one more hand count double.</summary>
+public enum PassedHandRule { EachDoubles, Once, OneHandEach }
+
 /// <summary>Who may make the first crack. Recracks and re-recracks follow whenever cracking is on.</summary>
 public enum CrackRule { Off, AfterPicker, AnyOpponent }
 
@@ -44,6 +48,7 @@ public sealed record RuleSet
 {
     public PartnerMethod Partner { get; init; } = PartnerMethod.CalledAce;
     public NoPickRule NoPick { get; init; } = NoPickRule.Leaster;
+    public PassedHandRule PassedHands { get; init; }
 
     /// <summary>Jack of diamonds only: a picker holding it calls the next jack instead of playing alone.</summary>
     public bool CallUp { get; init; } = true;

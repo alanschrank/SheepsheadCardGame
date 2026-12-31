@@ -28,6 +28,7 @@ All of these are in Settings:
 |---|---|---|
 | Partner | Called ace, or jack of diamonds | Called ace |
 | If everyone passes | Leaster; deal again with the next hand doubled; deal again; dealer must pick | Leaster |
+| Passed hands double | Again each time, up to ×32; only once; one more hand each (with the next hand doubled only) | Again each time |
 | Holding the J♦, the picker calls the next jack | On or off (jack of diamonds only) | On |
 | Turn up the picker's face-down card when it is played | On or off (called ace only) | Off |
 | The picker may go alone | On or off | On |

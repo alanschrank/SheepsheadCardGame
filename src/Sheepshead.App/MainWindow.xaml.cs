@@ -180,12 +180,14 @@ public partial class MainWindow : Window
     {
         settled = start;
         await PlayHand(start, resume, token);
-        var doublers = table.Doublers;
         table.Record(hand!);
         recorded = true;
         if (hand!.Result!.Redeal)
         {
-            Say(table.Doublers > doublers ? "Everyone passed: the next hand counts double." : "Everyone passed: dealing again.", true);
+            var rules = hand.Rules;
+            Say(rules.NoPick != NoPickRule.Doubler ? "Everyone passed: dealing again."
+                : rules.PassedHands == PassedHandRule.OneHandEach && table.Doublers > 1 ? $"Everyone passed: the next {table.Doublers} hands count ×2."
+                : $"Everyone passed: the next hand counts ×{table.NextStake(rules)}.", true);
             await Ask("Everyone passed.", [new(Slot.Continue, "Deal again", true)], [], token);
             return;
         }
