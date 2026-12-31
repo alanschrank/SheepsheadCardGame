@@ -35,6 +35,9 @@ public sealed record AppSettings
     /// <summary>Whether the picker, the partner and the first player to crack get a colored panel. Their badges always show.</summary>
     public bool HighlightPlayers { get; init; } = true;
 
+    /// <summary>Whether the panel of whoever takes a trick flashes before the next lead.</summary>
+    public bool FlashTricks { get; init; } = true;
+
     /// <summary>A picker may look again at the cards they buried.</summary>
     public bool LookAtBuried { get; init; } = true;
 

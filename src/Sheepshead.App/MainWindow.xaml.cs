@@ -282,6 +282,26 @@ public partial class MainWindow : Window
         myName.BeginAnimation(OpacityProperty, new DoubleAnimation(1, 0.15, TimeSpan.FromMilliseconds(450)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
     }
 
+    // ---- Flash of the player who took the trick ----
+
+    private Hand? trickShown;
+    private DateTime trickShownAt;
+
+    /// <summary>A light over a player's panel that flashes twice. Drawn again meanwhile, it goes on where it was.</summary>
+    private Border TrickFlash(Hand h)
+    {
+        if (trickShown != h) (trickShown, trickShownAt) = (h, DateTime.UtcNow);
+        var light = new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(150, 255, 255, 255)), BorderBrush = Brushes.White, BorderThickness = new Thickness(3), CornerRadius = new CornerRadius(8),
+            Margin = new Thickness(-10, -8, -10, -8), IsHitTestVisible = false, Opacity = 0,
+        };
+        if (displayOff) return light;
+        if (!SystemParameters.ClientAreaAnimation) light.Opacity = 0.4; // Windows is set to show no animations: stay lit instead
+        else light.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(170)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2), BeginTime = trickShownAt - DateTime.UtcNow });
+        return light;
+    }
+
     /// <summary>Lets a computer player act on a copy, off the UI thread, and returns the copy.</summary>
     private static Task<Hand> Decide(Hand hand, Ai ai)
     {
@@ -758,6 +778,9 @@ public partial class MainWindow : Window
                 fan.Children.Add(new CardView(null, scale: 0.45) { Margin = new Thickness(i == 0 ? 0 : -20, 0, 0, 0) });
             panel.Children.Add(fan);
         }
+        var content = new Grid { Children = { panel } };
+        var showsTrick = settings.FlashTricks && h.TrickWinners.Count > clearedTricks && (h.Phase != Phase.Done || choice is null);
+        if (showsTrick && h.TrickWinners[^1] == seat) content.Children.Add(TrickFlash(h));
         // Whose turn it is to crack stays hidden, because the partner is skipped.
         var active = h.Phase != Phase.Done && (h.Phase != Phase.Cracking || seat == Me && choice is not null) && h.Turn == seat && h.TrickWinners.Count <= clearedTricks;
         // The colors that set a role apart, if any.
@@ -765,7 +788,7 @@ public partial class MainWindow : Window
         var seatPanel = new Border
         {
             // The person's own panel has room beside it but not below it, so it grows sideways.
-            Child = panel, MinWidth = 212, MaxWidth = seat == Me ? 460 : 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
+            Child = content, MinWidth = 212, MaxWidth = seat == Me ? 460 : 212, Padding = new Thickness(8, 6, 8, 6), CornerRadius = new CornerRadius(8),
             BorderThickness = new Thickness(2), BorderBrush = active ? Brushes.White : edge is null ? Brushes.Transparent : Res(edge),
             Background = Res(fill),
             HorizontalAlignment = HorizontalAlignment.Center,

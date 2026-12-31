@@ -23,6 +23,7 @@ The Rules button in the game explains the rules, the levels and the keys. Rule c
 When you pick, the two cards from the blind are outlined in blue in your hand until you have buried.
 The two cards a picker buried lie face down beside them. Right-click your own to look at them for a few seconds; a setting turns this off.
 The picker, the partner once known and the first player to crack are highlighted in gold, blue and red. Another setting leaves only their badges.
+Whoever takes a trick flashes twice before the next lead, unless a setting is off.
 
 ### House rules
 

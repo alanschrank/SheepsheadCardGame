@@ -72,6 +72,7 @@ public partial class SettingsWindow : Window
         WaitBox.IsChecked = s.WaitAfterTrick;
         ForcedBox.IsChecked = s.PlayForcedCards;
         HighlightBox.IsChecked = s.HighlightPlayers;
+        FlashTrickBox.IsChecked = s.FlashTricks;
         LookBox.IsChecked = s.LookAtBuried;
         for (var i = 0; i < Hand.Players; i++) ((TextBox)NameGrid.Children[i]).Text = s.Names[i];
         filling = false;
@@ -218,6 +219,7 @@ public partial class SettingsWindow : Window
         WaitAfterTrick = WaitBox.IsChecked == true,
         PlayForcedCards = ForcedBox.IsChecked == true,
         HighlightPlayers = HighlightBox.IsChecked == true,
+        FlashTricks = FlashTrickBox.IsChecked == true,
         LookAtBuried = LookBox.IsChecked == true,
         Names = [.. NameGrid.Children.OfType<TextBox>().Select((b, i) => string.IsNullOrWhiteSpace(b.Text) ? Settings.Names[i] : b.Text.Trim())],
     };
