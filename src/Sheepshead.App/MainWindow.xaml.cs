@@ -59,6 +59,8 @@ public partial class MainWindow : Window
         MinHeight = Math.Min(MinHeight, SystemParameters.WorkArea.Height);
         (Width, Height) = (MinWidth, MinHeight);
         SizeChanged += (_, _) => ScaleBars();
+        peekEnds.Tick += (_, _) => Peek(false);
+        ShowSidePanel();
         CardView.Look = settings.Look;
         Loaded += (_, _) => NewGame();
         Closing += (_, _) => game.Cancel();
@@ -81,7 +83,54 @@ public partial class MainWindow : Window
     private void ScaleBars()
     {
         var scale = Math.Clamp(Math.Min(ActualWidth / 1280, ActualHeight / 820), 0.6, 4);
-        TopBar.LayoutTransform = SideBar.LayoutTransform = new ScaleTransform(scale, scale);
+        TopBar.LayoutTransform = SideBar.LayoutTransform = SideTab.LayoutTransform = new ScaleTransform(scale, scale);
+    }
+
+    // ---- Side panel ----
+
+    private bool peeking; // open for the moment although not pinned
+    private readonly DispatcherTimer peekEnds = new() { Interval = TimeSpan.FromMilliseconds(600) };
+
+    /// <summary>Shows the panel beside the table if pinned, over it while peeking, and otherwise only its tab.</summary>
+    private void ShowSidePanel()
+    {
+        var pinned = settings.PinDetails;
+        SideTab.Visibility = pinned ? Visibility.Collapsed : Visibility.Visible;
+        SideBar.Visibility = pinned || peeking ? Visibility.Visible : Visibility.Collapsed;
+        Grid.SetColumn(SideBar, pinned ? 1 : 0);
+        Grid.SetColumnSpan(SideBar, pinned ? 1 : 2);
+        SideBar.HorizontalAlignment = pinned ? HorizontalAlignment.Stretch : HorizontalAlignment.Right;
+        SideBar.BorderBrush = Res("FeltLine");
+        SideBar.BorderThickness = new Thickness(pinned ? 0 : 2, 0, 0, 0);
+        PinButton.Content = pinned ? "\uE840" : "\uE718";
+        PinButton.Foreground = Res(pinned ? "Brass" : "Cream");
+        PinButton.ToolTip = pinned ? "Pinned open. Click to tuck this panel away (Ctrl+D)" : "Click to pin this panel open (Ctrl+D)";
+        System.Windows.Automation.AutomationProperties.SetName(PinButton, pinned ? "Unpin the hand's details" : "Pin the hand's details");
+        PinItem.Header = pinned ? "_Unpin hand details" : "_Pin hand details";
+    }
+
+    /// <summary>Opens the unpinned panel over the table, or tucks it away again.</summary>
+    private void Peek(bool on)
+    {
+        peekEnds.Stop();
+        if (peeking == on) return;
+        peeking = on;
+        ShowSidePanel();
+        if (on) LogScroll.ScrollToEnd();
+    }
+
+    private void SideTab_Click(object sender, RoutedEventArgs e) => Peek(true);
+    private void SideBar_MouseEnter(object sender, MouseEventArgs e) => peekEnds.Stop();
+    private void SideBar_MouseLeave(object sender, MouseEventArgs e) { if (peeking) peekEnds.Start(); }
+
+    private void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        settings = settings with { PinDetails = !settings.PinDetails };
+        peekEnds.Stop();
+        peeking = false;
+        ShowSidePanel();
+        try { settings.Save(); }
+        catch (Exception x) when (x is System.IO.IOException or UnauthorizedAccessException) { } // it is only forgotten when the game closes
     }
 
     private static GameHistory OpenHistory()
@@ -140,7 +189,13 @@ public partial class MainWindow : Window
             while (true)
             {
                 recorded = false;
-                await PlayRealHand(table.Deal(settings.Rules), false, token);
+                var dealt = table.Deal(settings.Rules);
+                while (dealt.MustRedeal)
+                {
+                    await ShowWorthless(dealt, token);
+                    dealt = table.Deal(settings.Rules);
+                }
+                await PlayRealHand(dealt, false, token);
             }
         }
         catch (OperationCanceledException) { }
@@ -199,8 +254,24 @@ public partial class MainWindow : Window
             history.Add(HandRecord.From(hand, DateTime.Now));
             recent.Add(SavedDeal.From(hand, DateTime.Now));
         }
-        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Say($"The result could not be saved: {e.Message}", true); }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Say($"The result could not be saved: {e.Message}", true); if (!settings.PinDetails) Peek(true); }
         await Ask("", [new(Slot.Bury, "Next hand", true)], [], token);
+    }
+
+    /// <summary>Shows for a moment who was dealt nothing, before the cards are dealt again.</summary>
+    private async Task ShowWorthless(Hand dealt, CancellationToken token)
+    {
+        settled = null; // there is no hand to come back to if a replay starts now
+        hand = dealt;
+        Look(false);
+        ClearChoice();
+        Log.Children.Clear();
+        var seat = dealt.WorthlessSeats.First();
+        Say($"{PlayerName(dealt.Dealer)} dealt.");
+        prompt = $"{PlayerName(seat)} {(seat == Me && PlayerName(seat) == "You" ? "were" : "was")} dealt no trump and no points: dealing again.";
+        Say($"{prompt} The cards were {string.Join(" ", Card.Sort(dealt.Dealt[seat]))}.", true);
+        Draw();
+        await Task.Delay(Math.Max(3500, settings.Pace * 3), token);
     }
 
     /// <summary>Plays one hand to its end, without counting it.</summary>
@@ -251,6 +322,8 @@ public partial class MainWindow : Window
             if (!replaying) settled = hand;
             Draw();
             if (hand.TrickWinners.Count > before.TrickWinners.Count) await AfterTrick(token);
+            // Time to read what is being played. When the person leads, the game waits for them anyway.
+            if (hand.IsLeaster && !before.IsLeaster && hand.Turn != Me) await Task.Delay(Math.Max(2500, settings.Pace * 2), token);
         }
     }
 
@@ -536,7 +609,10 @@ public partial class MainWindow : Window
         if (h.TrickWinners.Count == 0) clearedTricks = 0;
         TableTop.Children.Clear();
         HandTitle.Text = replaying ? "Replay, does not count" : $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}";
+        SideTabText.Text = (replaying ? "Replay" : HandTitle.Text) + (h.Multiplier > 1 ? $"   ×{h.Multiplier}" : "");
         ShowFacts(h);
+        PlayArea.Background = Res(h.IsLeaster ? "LeasterFelt" : "Felt");
+        if (h.IsLeaster) DrawLeaster(h.Tricks.Count == 0);
         HintButton.IsEnabled = choice is not null && h.Phase is Phase.Picking or Phase.Burying or Phase.Cracking or Phase.Playing;
 
         for (var s = 1; s < Hand.Players; s++) Place(SeatPanel(h, s), SeatSpots[s].X, SeatSpots[s].Y);
@@ -810,6 +886,7 @@ public partial class MainWindow : Window
         var active = h.Phase != Phase.Done && (h.Phase != Phase.Cracking || seat == Me && choice is not null) && h.Turn == seat && h.TrickWinners.Count <= clearedTricks;
         // The colors that set a role apart, if any.
         var (edge, fill) = !settings.HighlightPlayers ? (null, "FeltDark") : isPicker ? ("Brass", "PickerFill") : isPartner ? ("PartnerLine", "PartnerFill") : cracked ? ("CrackLine", "CrackFill") : dealt ? ("DealerLine", "DealerFill") : (null, "FeltDark");
+        if (h.IsLeaster && fill == "FeltDark") fill = "LeasterDark";
         var seatPanel = new Border
         {
             // The person's own panel has room beside it but not below it, so it grows sideways.
@@ -835,6 +912,17 @@ public partial class MainWindow : Window
                 Place(new TextBlock { Text = $"counts as {new Card(h.CalledSuit!.Value, Rank.Ace).SuitText}", FontSize = 12.5, Foreground = Res("Brass"), Width = 84, TextAlignment = TextAlignment.Center }, TrickSpots[p.Seat].X, TrickSpots[p.Seat].Y - 19);
             Place(new CardView(h.Hides(p) ? null : p.Card, marked: complete && i == best), TrickSpots[p.Seat].X, TrickSpots[p.Seat].Y);
         }
+    }
+
+    /// <summary>Says that a leaster is played: large in the middle before the first card, then smaller between the two players at the top.</summary>
+    private void DrawLeaster(bool starting)
+    {
+        var lines = new StackPanel { Width = starting ? 548 : 260 };
+        void Line(string text, double size, string color, FontWeight weight) => lines.Children.Add(new TextBlock { Text = text, FontSize = size, FontWeight = weight, Foreground = Res(color), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap });
+        Line("LEASTER", starting ? 54 : 32, "Brass", FontWeights.Bold);
+        if (starting) Line("Everyone passed, so everyone plays alone.", 20, "Cream", FontWeights.SemiBold);
+        Line($"Fewest points wins,{(starting ? " " : "\n")}but you must take a trick.", starting ? 20 : 14, "Cream", starting ? FontWeights.SemiBold : FontWeights.Normal);
+        Place(lines, starting ? 226 : 366, starting ? 190 : 16);
     }
 
     private void DrawResult(Hand h)
@@ -878,6 +966,7 @@ public partial class MainWindow : Window
             (ModifierKeys.Control, Key.N) => NewGame_Click,
             (ModifierKeys.Control, Key.R) => Recent_Click,
             (ModifierKeys.Control, Key.H) => History_Click,
+            (ModifierKeys.Control, Key.D) => Pin_Click,
             (ModifierKeys.Control, Key.OemComma) => Settings_Click,
             (ModifierKeys.None, Key.F1) => Rules_Click,
             _ => null,
@@ -886,6 +975,12 @@ public partial class MainWindow : Window
         {
             e.Handled = true;
             if (!e.IsRepeat) command(this, e);
+            return;
+        }
+        if (e.Key == Key.Escape && peeking)
+        {
+            e.Handled = true;
+            Peek(false);
             return;
         }
         var n = e.Key is >= Key.D1 and <= Key.D8 ? e.Key - Key.D1 : e.Key is >= Key.NumPad1 and <= Key.NumPad8 ? e.Key - Key.NumPad1 : -1;

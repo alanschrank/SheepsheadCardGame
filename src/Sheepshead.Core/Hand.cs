@@ -106,6 +106,12 @@ public sealed class Hand
 
     public bool MustPick => Rules.NoPick == NoPickRule.DealerMustPick && PassCount == Players - 1;
 
+    /// <summary>Seats that were dealt no trump and no points: only sevens, eights and nines of the fail suits.</summary>
+    public IEnumerable<int> WorthlessSeats => Enumerable.Range(0, Players).Where(s => Dealt[s].All(c => !c.IsTrump && c.Points == 0));
+
+    /// <summary>Whether a house rule has this hand dealt again before anyone acts.</summary>
+    public bool MustRedeal => Rules.RedealWorthless && WorthlessSeats.Any();
+
     public static Hand Deal(RuleSet rules, int dealer, Random rng, int multiplier = 1)
     {
         var deck = Card.Deck.ToArray();

@@ -38,6 +38,9 @@ public sealed record AppSettings
     /// <summary>Whether the panel of whoever takes a trick flashes before the next lead.</summary>
     public bool FlashTricks { get; init; } = true;
 
+    /// <summary>Whether the panel with the hand's details stays open. Otherwise it is tucked away at the right edge.</summary>
+    public bool PinDetails { get; init; } = true;
+
     /// <summary>A picker may look again at the cards they buried.</summary>
     public bool LookAtBuried { get; init; } = true;
 

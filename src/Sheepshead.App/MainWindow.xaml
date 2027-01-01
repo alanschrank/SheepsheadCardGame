@@ -18,6 +18,7 @@
                         <MenuItem Header="_Replay a hand" InputGestureText="Ctrl+R" ToolTip="Show recent hands and play one again" Style="{StaticResource MenuEntry}" Click="Recent_Click"/>
                         <MenuItem Header="_History" InputGestureText="Ctrl+H" Style="{StaticResource MenuEntry}" Click="History_Click"/>
                         <MenuItem Header="_Settings" InputGestureText="Ctrl+," Style="{StaticResource MenuEntry}" Click="Settings_Click"/>
+                        <MenuItem x:Name="PinItem" InputGestureText="Ctrl+D" Style="{StaticResource MenuEntry}" Click="Pin_Click"/>
                         <MenuItem Header="E_xit" InputGestureText="Alt+F4" Style="{StaticResource MenuEntry}" Click="Exit_Click"/>
                     </MenuItem>
                     <MenuItem Header="Hel_p" Style="{StaticResource MenuHeading}">
@@ -30,9 +31,28 @@
                 <Border/>
             </DockPanel>
         </Border>
-        <Border x:Name="SideBar" DockPanel.Dock="Right" Width="230" Background="{StaticResource FeltDark}" Padding="14,10">
+        <Grid x:Name="PlayArea">
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Viewbox Margin="8">
+            <Canvas x:Name="TableTop" Width="1000" Height="704"/>
+        </Viewbox>
+        <!-- The side panel stays open when pinned. Otherwise only this tab shows, and opens the panel over the table.
+             These buttons never take the keyboard, so that Enter keeps pressing the gold button. -->
+        <Button x:Name="SideTab" Grid.Column="1" Width="30" Style="{StaticResource PlainButton}" Background="{StaticResource FeltDark}" VerticalContentAlignment="Top" Visibility="Collapsed" Click="SideTab_Click"
+                ToolTip="Show the hand's details" AutomationProperties.Name="Show the hand's details">
+            <StackPanel VerticalAlignment="Top" Margin="0,12,0,0">
+                <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE76B;" FontSize="12" HorizontalAlignment="Center" Margin="0,0,0,10"/>
+                <TextBlock x:Name="SideTabText" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center">
+                    <TextBlock.LayoutTransform><RotateTransform Angle="90"/></TextBlock.LayoutTransform>
+                </TextBlock>
+            </StackPanel>
+        </Button>
+        <Border x:Name="SideBar" Grid.Column="1" Width="230" Background="{StaticResource FeltDark}" Padding="14,10" MouseEnter="SideBar_MouseEnter" MouseLeave="SideBar_MouseLeave">
             <DockPanel>
-                <TextBlock x:Name="HandTitle" DockPanel.Dock="Top" FontWeight="SemiBold" FontSize="15" Margin="0,0,0,6" TextWrapping="Wrap"/>
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                    <Button x:Name="PinButton" DockPanel.Dock="Right" VerticalAlignment="Top" Width="28" Height="24" Margin="6,-2,-6,0" FontFamily="Segoe MDL2 Assets" FontSize="14" Style="{StaticResource PlainButton}" Click="Pin_Click"/>
+                    <TextBlock x:Name="HandTitle" FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap"/>
+                </DockPanel>
                 <!-- What is known about the hand, filled in by the code. -->
                 <Grid x:Name="Facts" DockPanel.Dock="Top">
                     <Grid.ColumnDefinitions>
@@ -46,8 +66,6 @@
                 </ScrollViewer>
             </DockPanel>
         </Border>
-        <Viewbox Margin="8">
-            <Canvas x:Name="TableTop" Width="1000" Height="704"/>
-        </Viewbox>
+        </Grid>
     </DockPanel>
 </Window>

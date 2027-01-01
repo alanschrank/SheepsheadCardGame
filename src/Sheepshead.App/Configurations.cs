@@ -49,8 +49,8 @@ public sealed class Configurations
         items = next;
     }
 
-    // How many hands to keep is not part of a configuration: recalling one must not delete hands.
-    private static string Text(AppSettings s) => JsonSerializer.Serialize(s with { KeepDeals = 0 }, AppSettings.Json);
+    // How many hands to keep is not part of a configuration: recalling one must not delete hands. Nor is the side panel, which has its own button.
+    private static string Text(AppSettings s) => JsonSerializer.Serialize(s with { KeepDeals = 0, PinDetails = true }, AppSettings.Json);
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.CurrentCultureIgnoreCase);
     private static List<Configuration> Sorted(IEnumerable<Configuration> all) => [.. all.OrderBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)];
 }

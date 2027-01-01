@@ -62,6 +62,9 @@ public sealed record RuleSet
     /// <summary>A losing picker and partner pay double.</summary>
     public bool DoubleOnTheBump { get; init; } = true;
 
+    /// <summary>The hand is dealt again at once if a player gets no trump and no points.</summary>
+    public bool RedealWorthless { get; init; }
+
     /// <summary>Opponents may double the hand, the picker's side may double back, and opponents once more.</summary>
     public CrackRule Crack { get; init; }
 

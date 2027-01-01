@@ -62,6 +62,7 @@ public partial class SettingsWindow : Window
         UnderBox.IsChecked = s.Rules.UnderFaceUp;
         AloneBox.IsChecked = s.Rules.AllowAlone;
         BumpBox.IsChecked = s.Rules.DoubleOnTheBump;
+        WorthlessBox.IsChecked = s.Rules.RedealWorthless;
         CrackBox.SelectedIndex = (int)s.Rules.Crack;
         foreach (var box in BlitzGrid.Children.OfType<CheckBox>()) box.IsChecked = s.Rules.Blitz.HasFlag((BlitzPairs)box.Tag);
         PassBlitzBox.IsChecked = s.Rules.BlitzWhenPassing;
@@ -207,7 +208,7 @@ public partial class SettingsWindow : Window
         {
             Partner = (PartnerMethod)PartnerBox.SelectedIndex, NoPick = (NoPickRule)NoPickBox.SelectedIndex, PassedHands = (PassedHandRule)PassedBox.SelectedIndex,
             CallUp = CallUpBox.IsChecked == true, UnderFaceUp = UnderBox.IsChecked == true, AllowAlone = AloneBox.IsChecked == true, DoubleOnTheBump = BumpBox.IsChecked == true,
-            Crack = (CrackRule)CrackBox.SelectedIndex,
+            RedealWorthless = WorthlessBox.IsChecked == true, Crack = (CrackRule)CrackBox.SelectedIndex,
             Blitz = BlitzGrid.Children.OfType<CheckBox>().Where(b => b.IsChecked == true).Aggregate(BlitzPairs.None, (all, b) => all | (BlitzPairs)b.Tag),
             BlitzWhenPassing = PassBlitzBox.IsChecked == true,
         },

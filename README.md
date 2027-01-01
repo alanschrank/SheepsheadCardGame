@@ -14,7 +14,7 @@ You need 64-bit Windows 10 or 11 and nothing else. Releases after 0.9.1 also hav
 ## Features
 
 - Partner by **called ace** or **jack of diamonds**
-- Optional rules: leaster, doubler, redeal or forced pick when everyone passes, calling up, going alone, double on the bump, cracking and blitzing
+- Optional rules: leaster, doubler, redeal or forced pick when everyone passes or a player is dealt nothing, calling up, going alone, double on the bump, cracking and blitzing
 - Three levels of computer players, set for each one, and hints
 - Named configurations, to switch between sets of house rules and other settings
 - Results and statistics for every player, kept between sessions
@@ -30,7 +30,10 @@ Rules in the Help menu (F1) explains the rules, the levels and the keys. Setting
 When you pick, the two cards from the blind are outlined in blue in your hand until you have buried.
 The two cards a picker buried lie face down beside them. Right-click your own to look at them for a few seconds; a setting turns this off.
 The picker, the partner once known and the first player to crack are highlighted in gold, blue and red, and the dealer in violet until the first card is played. Another setting leaves only their badges.
+When everyone passes and a leaster is played, the table says so and turns dark red until the hand is over.
 Whoever takes a trick flashes twice before the next lead, unless a setting is off.
+
+The panel on the right, with the hand's details and what has happened, can be unpinned with the pin in its corner or Ctrl+D. Then only a narrow tab shows, which also says what the hand counts if that is more than ×1. Click the tab to open the panel for a moment, and the pin to keep it open.
 
 ### House rules
 
@@ -45,6 +48,7 @@ All of these are in Settings:
 | Turn up the picker's face-down card when it is played | On or off (called ace only) | Off |
 | The picker may go alone | On or off | On |
 | Double on the bump | On or off | On |
+| Deal again if a player gets no trump and no points | On or off | Off |
 | Cracking, with recrack and re-recrack | Off; opponents who had not passed; any opponent | Off |
 | Blitzing | Any of black queens, red queens, black jacks, red jacks | None |
 | Blitzing while passing on the blind | On or off | Off |

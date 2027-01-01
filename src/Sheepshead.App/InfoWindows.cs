@@ -82,12 +82,14 @@ public sealed class RulesWindow : InfoWindow
         Heading("When everyone passes");
         Paragraph("In a leaster everyone plays alone and the fewest points win, but only for a player who took a trick. The last trick also takes the blind. The winner collects 1 from each other player.");
         Paragraph("The settings can have the hand dealt again instead, with the next one doubled. When several hands in a row are passed, each doubles the next hand again, up to ×32, or it is doubled only once, or each makes one more hand count double. Once a hand is played, the next one counts normally again, unless more doubled hands are still to come.");
+        Heading("A hand with nothing in it (optional)");
+        Paragraph("If the settings say so, the hand is dealt again at once when a player gets no trump and no points: nothing but sevens, eights and nines of clubs, spades and hearts. The same player deals, and the stakes stay as they are. It happens about once in 2,000 deals.");
         Heading("The computer players");
         Paragraph("The level below each name says how well that player plays. Casual goes by rules of thumb. Strong also tries out random deals that fit what it has seen. Expert tries more of them, trusts those that explain the play so far, and works out the last tricks exactly. None of them can see hidden cards. Set the levels in Settings, for each player or for all at once.");
         Heading("Playing a hand again");
         Paragraph("Replay a hand, in the Game menu, shows your last hands as they were dealt. Play one again to try something else: it never changes the scores or the history, and the hand you were in the middle of waits for you. During a replay, right-click a computer player to choose how well they play, from their next move until you go back to the game.");
         Heading("Keys");
-        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Esc goes back from a pop-up, Alt+H gives a hint, Alt+L shows the last hand, F1 opens these rules. The Game menu shows its own keys, and Alt+G opens it. Make the window larger to enlarge everything; Settings has other card designs, and can save all your choices under a name.");
+        Paragraph("1 to 8 choose a card, Enter presses the highlighted button, Esc goes back from a pop-up, Alt+H gives a hint, Alt+L shows the last hand, Ctrl+D pins the panel with the hand's details or tucks it away, F1 opens these rules. The Game menu shows its own keys, and Alt+G opens it. Make the window larger to enlarge everything; Settings has other card designs, and can save all your choices under a name.");
         Heading("More");
         Paragraph("For more on the game and its variants, see \u201cSheepshead (card game)\u201d on Wikipedia, and pagat.com.");
     }

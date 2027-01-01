@@ -193,6 +193,36 @@ public class HandTests
         Assert.All(table.Scores, s => Assert.Equal(0, s % 4));
     }
 
+    [Theory]
+    [InlineData("7C 8C 9C 7S 8S 9S", true)]
+    [InlineData("7C 9C 8S 7H 8H 9H", true)]
+    [InlineData("7C 8C 9C 7S 8S KS", false)] // points
+    [InlineData("7C 8C 9C 7S 8S 10H", false)]
+    [InlineData("7C 8C 9C 7S 8S 7D", false)] // trump without points
+    [InlineData("7C 8C 9C 7S 8S JH", false)]
+    public void A_hand_without_trump_and_points_is_dealt_again(string cards, bool worthless)
+    {
+        Assert.False(Ace.RedealWorthless);
+        foreach (var seat in Enumerable.Range(0, 5))
+        {
+            var hands = new string?[5];
+            hands[seat] = cards;
+            var on = Setup(Ace with { RedealWorthless = true }, "AC AS", hands);
+            Assert.Equal(worthless, on.WorthlessSeats.Contains(seat));
+            if (worthless) Assert.True(on.MustRedeal);
+            Assert.False(Setup(Ace, "AC AS", hands).MustRedeal);
+        }
+    }
+
+    [Fact]
+    public void Worthless_hands_come_as_often_as_they_should()
+    {
+        // C(9,6) of the C(32,6) hands, for any of five players, who can never have one at the same time: 1 deal in 2158.
+        var rng = new Random(5);
+        var rules = Ace with { RedealWorthless = true };
+        Assert.InRange(Enumerable.Range(0, 100_000).Count(_ => Hand.Deal(rules, 0, rng).MustRedeal), 25, 70);
+    }
+
     /// <summary>The stakes of hands of which some are passed (P) and others played.</summary>
     [Theory]
     [InlineData(PassedHandRule.EachDoubles, "PPPxx", new[] { 1, 2, 4, 8, 1 })]

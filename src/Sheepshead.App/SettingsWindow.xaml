@@ -57,6 +57,7 @@
         <CheckBox x:Name="UnderBox" Content="Turn up the picker's face-down card when it is played"/>
         <CheckBox x:Name="AloneBox" Content="The picker may go alone, one against four"/>
         <CheckBox x:Name="BumpBox" Content="Double on the bump (a losing picker and partner pay double)"/>
+        <CheckBox x:Name="WorthlessBox" Content="Deal again if a player gets no trump and no points"/>
 
         <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="170"/><ColumnDefinition/></Grid.ColumnDefinitions>
