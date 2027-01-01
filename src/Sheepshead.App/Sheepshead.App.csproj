@@ -12,8 +12,8 @@
     <UseWPF>true</UseWPF>
     <AssemblyName>Sheepshead</AssemblyName>
     <ApplicationIcon>Sheepshead.ico</ApplicationIcon>
-    <Version>0.9.0</Version>
-    <ReleaseDate>2026-12-31</ReleaseDate>
+    <Version>0.9.1</Version>
+    <ReleaseDate>2027-01-01</ReleaseDate>
   </PropertyGroup>
 
   <ItemGroup>

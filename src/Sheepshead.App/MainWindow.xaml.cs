@@ -36,7 +36,7 @@ public partial class MainWindow : Window
     private List<Option> buttons = [];
 
     /// <summary>The buttons below the cards, in order. Each keeps its place, and is dimmed when it has no use.</summary>
-    private enum Slot { PickUp, Pass, Bury, Crack, Continue, Again }
+    private enum Slot { PickUp, Pass, Bury, Again }
 
     /// <summary>An answer that can be given now, on the button it uses. Without one, it is in the pop-up above the cards.</summary>
     /// <param name="Note">What pressing it does, in smaller type below the text.</param>
@@ -130,7 +130,7 @@ public partial class MainWindow : Window
                 await PlayHand(replay!.Deal(), false, token);
                 var redeal = hand!.Result!.Redeal;
                 if (!redeal) Say(Summary(hand), true);
-                if ((bool)await Ask(redeal ? "Everyone passed." : "", [new(Slot.Continue, "Back to game", true, "leave the replay"), new(Slot.Again, "Play again", false, "same cards")], [], token)) SetReplaying(false);
+                if ((bool)await Ask(redeal ? "Everyone passed." : "", [new(Slot.Bury, "Back to game", true, "leave the replay"), new(Slot.Again, "Play again", false, "same cards")], [], token)) SetReplaying(false);
             }
             if (parked is { } waiting)
             {
@@ -189,7 +189,7 @@ public partial class MainWindow : Window
             Say(rules.NoPick != NoPickRule.Doubler ? "Everyone passed: dealing again."
                 : rules.PassedHands == PassedHandRule.OneHandEach && table.Doublers > 1 ? $"Everyone passed: the next {table.Doublers} hands count ×2."
                 : $"Everyone passed: the next hand counts ×{table.NextStake(rules)}.", true);
-            await Ask("Everyone passed.", [new(Slot.Continue, "Deal again", true)], [], token);
+            await Ask("Everyone passed.", [new(Slot.Bury, "Deal again", true)], [], token);
             return;
         }
         LastHandButton.IsEnabled = true;
@@ -200,7 +200,7 @@ public partial class MainWindow : Window
             recent.Add(SavedDeal.From(hand, DateTime.Now));
         }
         catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Say($"The result could not be saved: {e.Message}", true); }
-        await Ask("", [new(Slot.Continue, "Next hand", true)], [], token);
+        await Ask("", [new(Slot.Bury, "Next hand", true)], [], token);
     }
 
     /// <summary>Plays one hand to its end, without counting it.</summary>
@@ -319,7 +319,7 @@ public partial class MainWindow : Window
     private async Task AfterTrick(CancellationToken token)
     {
         if (settings.WaitAfterTrick && hand!.Phase != Phase.Done)
-            await Ask($"{PlayerName(hand.TrickWinners[^1])} took {hand.Tricks[^1].Plays.Where(p => !hand.Hides(p)).Sum(p => p.Card.Points)} points.", [new(Slot.Continue, "Continue", true, "to the next trick")], [], token);
+            await Ask($"{PlayerName(hand.TrickWinners[^1])} took {hand.Tricks[^1].Plays.Where(p => !hand.Hides(p)).Sum(p => p.Card.Points)} points.", [new(Slot.Bury, "Continue", true, "to the next trick")], [], token);
         else await Task.Delay(settings.Pace + 700, token);
         clearedTricks = hand!.TrickWinners.Count;
         Draw();
@@ -343,8 +343,8 @@ public partial class MainWindow : Window
                 var question = next.Cracks.Count == 0 ? $"{PlayerName(next.Picker!.Value)} picked. " : $"{PlayerName(next.Cracks[^1])} {CrackWord(next.Cracks.Count - 1)}ed. ";
                 // Declining comes first, so that pressing Enter never doubles by accident.
                 Option[] answers = next.CanCrack
-                    ? [new(Slot.Pass, $"Don't {word}", false, next.AvailableBlitzes() != 0 ? "you can still blitz" : $"leave it at ×{next.Multiplier}"), new(Slot.Crack, Capital(word), true, $"hand counts ×{next.Multiplier * 2}")]
-                    : [new(Slot.Pass, "Don't blitz", BlitzPairs.None, $"leave it at ×{next.Multiplier}"), new(Slot.Crack, "Blitz", false, "choose what to show")];
+                    ? [new(Slot.Pass, $"Don't {word}", false, next.AvailableBlitzes() != 0 ? "you can still blitz" : $"leave it at ×{next.Multiplier}"), new(Slot.PickUp, Capital(word), true, $"hand counts ×{next.Multiplier * 2}")]
+                    : [new(Slot.Pass, "Don't blitz", BlitzPairs.None, $"leave it at ×{next.Multiplier}"), new(Slot.PickUp, "Blitz", false, "choose what to show")];
                 var (crack, pairs) = await AskWithBlitz(question + (next.CanCrack ? $"Do you want to {word}?" : "Do you want to blitz?"), answers, next, token);
                 next.Respond(crack, pairs);
                 break;
@@ -504,7 +504,9 @@ public partial class MainWindow : Window
         var r = h.Result!;
         if (h.IsLeaster) return $"Leaster won by {string.Join(" and ", r.Winners.Select(PlayerName))}.";
         var side = PlayerName(h.Picker!.Value) + (h.PartnerSeat is { } p ? $" and {PlayerName(p)}" : ", alone,");
-        return $"{side} took {r.PickerPoints} of 120 points and {(r.Winners.Contains(h.Picker.Value) ? "won" : "lost")}{(h.Multiplier > 1 ? $", times {h.Multiplier}" : "")}.{Achievement(h)}";
+        var won = r.Winners.Contains(h.Picker.Value);
+        var amounts = $"{Math.Abs(r.Scores[h.Picker.Value])}" + (h.PartnerSeat is { } q ? $" and {Math.Abs(r.Scores[q])}" : "");
+        return $"The picker {(won ? "won" : "lost")}: {side} took {r.PickerPoints} of 120 points, {(won ? "winning" : "losing")} {amounts} points.{Achievement(h)}";
     }
 
     private static string Achievement(Hand h)
@@ -549,7 +551,7 @@ public partial class MainWindow : Window
         mine.Measure(new Size(1000, 740));
         Place(new Grid { Width = 1000, Children = { mine } }, 0, 422);
         Place(new TextBlock { Text = prompt, FontSize = 17, Width = 1000, TextAlignment = TextAlignment.Center }, 0, 490);
-        DrawButtons(h);
+        DrawButtons();
 
         DrawUnder(h, 510 + mine.DesiredSize.Width / 2);
         if (!showResult) DrawBuried(h, 490 - mine.DesiredSize.Width / 2);
@@ -629,12 +631,13 @@ public partial class MainWindow : Window
 
     private const double ButtonHeight = 37, ButtonGap = 8;
 
-    /// <summary>The buttons this hand can ever need, below the cards, and a pop-up above them for the answers without a fixed place.</summary>
-    private void DrawButtons(Hand h)
+    /// <summary>
+    /// The buttons a hand needs, below the cards, and a pop-up above them for the answers without a fixed place.
+    /// The first button also cracks and blitzes. The third also goes on to the next hand: on the first, a double click would pick up the next blind.
+    /// </summary>
+    private void DrawButtons()
     {
-        var labels = new SortedDictionary<Slot, string> { [Slot.PickUp] = "Pick up", [Slot.Pass] = "Pass", [Slot.Bury] = "Bury", [Slot.Continue] = "Continue" };
-        if (h.Rules.Crack != CrackRule.Off) labels[Slot.Crack] = "Crack";
-        else if (h.Rules.Blitz != BlitzPairs.None) labels[Slot.Crack] = "Blitz";
+        var labels = new SortedDictionary<Slot, string> { [Slot.PickUp] = "Pick up", [Slot.Pass] = "Pass", [Slot.Bury] = "Bury" };
         if (replaying) labels[Slot.Again] = "Play again";
         foreach (var o in buttons) if (o.Slot is { } used) labels[used] = o.Text;
         Place(ButtonRow([.. labels.Select(l => (l.Value, buttons.Find(o => o.Slot == l.Key)))]), 0, 660);
@@ -837,7 +840,7 @@ public partial class MainWindow : Window
     private void DrawResult(Hand h)
     {
         var r = h.Result!;
-        var panel = new StackPanel { Width = 520 };
+        var panel = new StackPanel { Width = 548 };
         panel.Children.Add(new TextBlock { Text = Summary(h), FontSize = 20, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center });
         var grid = new Grid { Margin = new Thickness(0, 14, 0, 14) };
         for (var s = 0; s < Hand.Players; s++)
@@ -860,7 +863,10 @@ public partial class MainWindow : Window
         row.Children.Add(new TextBlock { Text = h.IsLeaster ? "Blind" : "Buried", FontSize = 13, Foreground = Res("Muted"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) });
         foreach (var c in pile) row.Children.Add(new CardView(c, scale: 0.7) { Margin = new Thickness(0, 0, 6, 0) });
         panel.Children.Add(row);
-        Place(panel, 240, 160);
+        // Midway between the tallest box above and the person's own box.
+        const double top = 152, bottom = 422;
+        panel.Measure(new Size(548, 740));
+        Place(panel, 226, top + Math.Max(8, (bottom - top - panel.DesiredSize.Height) / 2));
     }
 
     // ---- Input ----
