@@ -32,7 +32,7 @@ public sealed record AppSettings
     [JsonIgnore] public DeckLook Look => new(Deck, Back);
     public bool PlayForcedCards { get; init; } = true;
 
-    /// <summary>Whether the picker, the partner and the first player to crack get a colored panel. Their badges always show.</summary>
+    /// <summary>Whether the picker, the partner, the first player to crack and, before the first card, the dealer get a colored panel. Their badges always show.</summary>
     public bool HighlightPlayers { get; init; } = true;
 
     /// <summary>Whether the panel of whoever takes a trick flashes before the next lead.</summary>

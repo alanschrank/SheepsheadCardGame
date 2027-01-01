@@ -533,9 +533,8 @@ public partial class MainWindow : Window
         if (hand is not { } h) return;
         if (h.TrickWinners.Count == 0) clearedTricks = 0;
         TableTop.Children.Clear();
-        var partner = replaying || settings.Rules == h.Rules ? "" : " (new rules from the next hand)";
-        var title = replaying ? "Replay, does not count" : $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}";
-        StatusText.Text = $"{title}   ·   {(h.Rules.Partner == PartnerMethod.CalledAce ? "Called ace" : "Jack of diamonds")}{partner}" + (h.Multiplier > 1 ? $"   ·   ×{h.Multiplier}" : "") + Sides(h);
+        HandTitle.Text = replaying ? "Replay, does not count" : $"Hand {table.HandNumber - (table.LastFinished == h ? 1 : 0)}";
+        ShowFacts(h);
         HintButton.IsEnabled = choice is not null && h.Phase is Phase.Picking or Phase.Burying or Phase.Cracking or Phase.Playing;
 
         for (var s = 1; s < Hand.Players; s++) Place(SeatPanel(h, s), SeatSpots[s].X, SeatSpots[s].Y);
@@ -706,13 +705,30 @@ public partial class MainWindow : Window
     /// <summary>Whether this seat may be shown as the partner: once it is known, or to the partner themselves.</summary>
     private static bool ShowsPartner(Hand h, int seat) => seat == h.PartnerSeat && (h.PartnerRevealed || seat == Me || h.Phase == Phase.Done);
 
-    private string Sides(Hand h)
+    /// <summary>Lists what everyone knows about the hand, above its log. Every line is always there, so that the log stays in place.</summary>
+    private void ShowFacts(Hand h)
     {
-        if (h.Picker is not { } picker) return "";
-        var partner = h.DeclaredAlone ? "alone against four"
-            : h.PartnerSeat is { } p && ShowsPartner(h, p) ? $"Partner: {PlayerName(p)}"
-            : h.PartnerCard is { } c ? $"Partner: has the {c}" : "";
-        return $"   ·   Picker: {PlayerName(picker)}" + (partner == "" ? "" : $"   ·   {partner}");
+        Facts.Children.Clear();
+        Facts.RowDefinitions.Clear();
+        Fact("Partner by", (h.Rules.Partner == PartnerMethod.CalledAce ? "called ace" : "jack of diamonds") + (replaying || settings.Rules == h.Rules ? "" : " (new rules from the next hand)"));
+        Fact("Counts", $"×{h.Multiplier}");
+        Fact("Picker", h.Picker is { } picker ? PlayerName(picker) : h.IsLeaster ? "nobody, a leaster" : "–");
+        Fact("Partner", h.DeclaredAlone ? "none, one against four"
+            : h.PartnerSeat is { } p && ShowsPartner(h, p) ? PlayerName(p)
+            : h.Picker is not null && h.PartnerCard is { } c ? $"has the {c}" : "–");
+    }
+
+    private void Fact(string label, string value)
+    {
+        var row = Facts.RowDefinitions.Count;
+        Facts.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        foreach (var (text, color, column) in new[] { (label, "Muted", 0), (value, "Cream", 1) })
+        {
+            var block = new TextBlock { Text = text, FontSize = 13, Foreground = Res(color), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 3) };
+            Grid.SetRow(block, row);
+            Grid.SetColumn(block, column);
+            Facts.Children.Add(block);
+        }
     }
 
     private Border Badge(string text, string fill) => new()
@@ -745,7 +761,9 @@ public partial class MainWindow : Window
     {
         var tags = new List<string>();
         if (seat != Me) tags.Add($"{LevelOf(seat)}");
-        if (seat == h.Dealer) tags.Add("Dealer");
+        // Who dealt matters until the first card: it decides who speaks and leads.
+        var dealt = seat == h.Dealer && h.Tricks.Count == 0 && h.Phase != Phase.Done;
+        if (seat == h.Dealer && !dealt) tags.Add("Dealer");
         var isPicker = seat == h.Picker;
         var isPartner = ShowsPartner(h, seat);
         var cracked = h.Cracks.Count > 0 && h.Cracks[0] == seat; // always an opponent, so never the picker or partner
@@ -769,8 +787,11 @@ public partial class MainWindow : Window
         if (isPicker) line.Children.Add(PickerBadge(h));
         if (isPartner) line.Children.Add(Badge("PARTNER", "PartnerLine"));
         if (cracked) line.Children.Add(Badge("CRACKED", "CrackLine"));
-        line.Children.Add(new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(isPicker || isPartner || cracked ? "Cream" : "Muted") });
+        if (dealt) line.Children.Add(Badge("DEALER", "DealerLine"));
+        var notes = new TextBlock { Text = string.Join("  ·  ", tags), FontSize = 13, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Foreground = Res(isPicker || isPartner || cracked || dealt ? "Cream" : "Muted") };
         var panel = new StackPanel { Children = { head, line } };
+        if (line.Children.Count < 2) line.Children.Add(notes);
+        else if (tags.Count > 0) panel.Children.Add(notes); // no room left beside two badges
         if (seat != Me)
         {
             var fan = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 5, 0, 0), Height = 54 };
@@ -785,7 +806,7 @@ public partial class MainWindow : Window
         // Whose turn it is to crack stays hidden, because the partner is skipped.
         var active = h.Phase != Phase.Done && (h.Phase != Phase.Cracking || seat == Me && choice is not null) && h.Turn == seat && h.TrickWinners.Count <= clearedTricks;
         // The colors that set a role apart, if any.
-        var (edge, fill) = !settings.HighlightPlayers ? (null, "FeltDark") : isPicker ? ("Brass", "PickerFill") : isPartner ? ("PartnerLine", "PartnerFill") : cracked ? ("CrackLine", "CrackFill") : (null, "FeltDark");
+        var (edge, fill) = !settings.HighlightPlayers ? (null, "FeltDark") : isPicker ? ("Brass", "PickerFill") : isPartner ? ("PartnerLine", "PartnerFill") : cracked ? ("CrackLine", "CrackFill") : dealt ? ("DealerLine", "DealerFill") : (null, "FeltDark");
         var seatPanel = new Border
         {
             // The person's own panel has room beside it but not below it, so it grows sideways.
