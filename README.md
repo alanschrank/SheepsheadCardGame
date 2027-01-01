@@ -9,7 +9,7 @@ Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) f
 1. Get the `win-x64` zip from the [latest release](https://github.com/alanschrank/SheepsheadCardGame/releases/latest), right-click it and choose **Extract All**.
 2. Open the extracted folder and start `Sheepshead.exe`.
 
-You need 64-bit Windows 10 or 11 and nothing else. Releases after 0.9.1 also have a `win-arm64` zip, made for PCs with an ARM processor, such as a Snapdragon; if you are not sure, take `win-x64`. The program is not digitally signed, so Windows may show "Windows protected your PC". If you trust the download, choose **More info**, then **Run anyway**.
+You need 64-bit Windows 10 or 11 and nothing else. There is also a `win-arm64` zip, made for PCs with an ARM processor, such as a Snapdragon; if you are not sure, take `win-x64`. The program is not digitally signed, so Windows may show "Windows protected your PC". If you trust the download, choose **More info**, then **Run anyway**.
 
 ## Features
 
