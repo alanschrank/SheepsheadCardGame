@@ -6,10 +6,10 @@ Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) f
 
 ## Download
 
-1. Get the zip from the [latest release](https://github.com/alanschrank/SheepsheadCardGame/releases/latest), right-click it and choose **Extract All**.
+1. Get the `win-x64` zip from the [latest release](https://github.com/alanschrank/SheepsheadCardGame/releases/latest), right-click it and choose **Extract All**.
 2. Open the extracted folder and start `Sheepshead.exe`.
 
-You need 64-bit Windows 10 or 11 and nothing else. The program is not digitally signed, so Windows may show "Windows protected your PC". If you trust the download, choose **More info**, then **Run anyway**.
+You need 64-bit Windows 10 or 11 and nothing else. Releases after 0.9.1 also have a `win-arm64` zip, made for PCs with an ARM processor, such as a Snapdragon; if you are not sure, take `win-x64`. The program is not digitally signed, so Windows may show "Windows protected your PC". If you trust the download, choose **More info**, then **Run anyway**.
 
 ## Features
 
@@ -75,9 +75,10 @@ You need Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download) or
 - `tests/Sheepshead.Tests`: checks of the rules and the computer players
 - `tools/Sheepshead.Match`: measures how much better Expert plays than Strong, over thousands of hands
 - `tools/Sheepshead.Tune`: tunes the numbers Expert plays by
-- `tools/package.ps1`: builds the zip for players, in `artifacts`
+- `tools/package.ps1`: builds the zip for players, in `artifacts`; add `-Architecture arm64` for ARM PCs
+- `tools/check-package.ps1`: unpacks that zip, starts the game and closes it again
 
-To release a version, set it and its date in `src/Sheepshead.App/Sheepshead.App.csproj`, describe it in `docs/releases`, and push a tag such as `v0.9.0`. GitHub then runs the tests, builds the zip and drafts the release, to be checked and published by hand.
+To release a version, set it and its date in `src/Sheepshead.App/Sheepshead.App.csproj`, describe it in `docs/releases`, and push a tag such as `v0.9.0`. GitHub then runs the tests on an x64 and an ARM64 PC, builds and starts the game on each, and drafts the release with both zips, to be checked and published by hand.
 
 The game keeps its settings (`settings.json`), named configurations (`configurations.json`), results (`history.jsonl`) and recent deals (`deals.json`) in `%APPDATA%\Sheepshead`,
 and sends nothing anywhere. Set the environment variable `SHEEPSHEAD_DATA` to use another folder.

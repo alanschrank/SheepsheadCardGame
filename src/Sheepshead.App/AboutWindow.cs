@@ -62,7 +62,7 @@ public sealed class AboutWindow : InfoWindow
         Paragraph("Settings and results stay on this PC. The game sends nothing anywhere and does not look for updates.");
         Paragraph("Copyright (c) 2026 Alan Schrank. Free software under the MIT License, without warranty. Made with .NET and WPF.");
 
-        var copy = Button("Copy details", "Copies the versions of the game, .NET and Windows, to paste into a problem report", () => Clipboard.SetText($"Sheepshead {FullVersion}\n{RuntimeInformation.FrameworkDescription}\n{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}"));
+        var copy = Button("Copy details", "Copies the versions of the game, .NET and Windows, to paste into a problem report", () => Clipboard.SetText($"Sheepshead {FullVersion}\n{RuntimeInformation.FrameworkDescription}\n{RuntimeInformation.OSDescription} {RuntimeInformation.OSArchitecture}, running the {RuntimeInformation.ProcessArchitecture} game"));
         copy.Click += (_, _) => copy.Content = "Copied";
         var close = new Button { Content = "Close", IsCancel = true, IsDefault = true, Style = (Style)FindResource("PrimaryButton"), Margin = new Thickness(5, 0, 0, 0) };
         Body.Children.Add(new StackPanel

@@ -1,21 +1,34 @@
-# Pushing a tag such as v0.9.0 tests and packages that version and drafts its release.
-# Nobody else sees the draft until it is published on the Releases page.
+# Tests and packages the game on an x64 and an ARM64 PC.
+# Pushing a tag such as v0.9.0 also drafts that version's release. Nobody else sees the draft until it is published on the Releases page.
+# A change to the packaging on main, or Run workflow on the Actions page, does everything but the draft.
 name: Release
 
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['.github/workflows/release.yml', 'tools/*.ps1']
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
+
+defaults:
+  run:
+    shell: pwsh
 
 jobs:
-  release:
-    runs-on: windows-latest
+  package:
+    name: Package ${{ matrix.architecture }}
+    strategy:
+      matrix:
+        include:
+          - architecture: x64
+            runner: windows-latest
+          - architecture: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
-    defaults:
-      run:
-        shell: pwsh
     env:
       TAG: ${{ github.ref_name }}
     steps:
@@ -24,6 +37,7 @@ jobs:
         with:
           dotnet-version: 10.0.x
       - name: Check that the tag, version and notes agree
+        if: github.ref_type == 'tag'
         run: |
           $version = ([xml](Get-Content src/Sheepshead.App/Sheepshead.App.csproj -Raw)).Project.PropertyGroup.Version | Where-Object { $_ }
           if ($env:TAG -ne "v$version") { throw "The tag is $env:TAG but the project says $version." }
@@ -31,8 +45,38 @@ jobs:
       - name: Test
         run: dotnet test -c Release
       - name: Package
-        run: ./tools/package.ps1
+        run: ./tools/package.ps1 -Architecture ${{ matrix.architecture }}
+      - name: Start the packaged game
+        run: ./tools/check-package.ps1 -Architecture ${{ matrix.architecture }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: win-${{ matrix.architecture }}
+          path: |
+            artifacts/*.zip
+            artifacts/*.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    name: Draft the release
+    if: github.ref_type == 'tag'
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
       - name: Draft the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create $env:TAG (Get-ChildItem artifacts/*.zip, artifacts/*.sha256).FullName --draft --verify-tag --title "Sheepshead $($env:TAG.TrimStart('v'))" --notes-file "docs/releases/$env:TAG.md"
+        run: |
+          $files = (Get-ChildItem artifacts/*.zip, artifacts/*.sha256).FullName
+          if ($files.Count -ne 4) { throw "Expected two zips and their checksums, found: $files" }
+          gh release create $env:TAG $files --draft --verify-tag --title "Sheepshead $($env:TAG.TrimStart('v'))" --notes-file "docs/releases/$env:TAG.md"
