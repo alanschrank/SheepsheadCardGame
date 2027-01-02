@@ -11,6 +11,8 @@ Five-handed [Sheepshead](https://en.wikipedia.org/wiki/Sheepshead_(card_game)) f
 
 You need 64-bit Windows 10 or 11 and nothing else. There is also a `win-arm64` zip, made for PCs with an ARM processor, such as a Snapdragon; if you are not sure, take `win-x64`. The program is not digitally signed, so Windows may show "Windows protected your PC". If you trust the download, choose **More info**, then **Run anyway**.
 
+**Played a few hands?** I'd like to hear how it went, good or bad, and which house rules you play by: [open an issue](https://github.com/alanschrank/SheepsheadCardGame/issues). You need a free GitHub account, and issues are public.
+
 ## Features
 
 - Partner by **called ace** or **jack of diamonds**
